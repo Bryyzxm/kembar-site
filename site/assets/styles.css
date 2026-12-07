@@ -339,11 +339,24 @@ h1 em { font-style: italic; color: var(--sky); }
 form.waitlist {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
   max-width: 520px;
 }
 
-form.waitlist input[type="email"] {
+/* The label sits above the field, and stays out of the way while the field is
+   still a plain one-line control. */
+.field-label {
+  flex: 1 0 100%;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 -2px;
+}
+
+/* Plain controls: what the page shows before the glass mounts, and what it
+   keeps if the glass script never loads. Once the glass is in, these rules
+   are out of its way (its own utilities decide). */
+form.waitlist:not(.is-glass) input[type="email"] {
   flex: 1 1 240px;
   min-width: 0;
   padding: 14px 16px;
@@ -355,14 +368,14 @@ form.waitlist input[type="email"] {
   border-radius: 12px;
 }
 
-form.waitlist input[type="email"]::placeholder { color: #7b95a0; }
+form.waitlist:not(.is-glass) input[type="email"]::placeholder { color: #7b95a0; }
 
-form.waitlist input[type="email"]:focus {
+form.waitlist:not(.is-glass) input[type="email"]:focus {
   border-color: var(--sky);
   outline: none;
 }
 
-form.waitlist button {
+form.waitlist:not(.is-glass) button {
   flex: 0 0 auto;
   padding: 14px 22px;
   font: inherit;
@@ -376,8 +389,8 @@ form.waitlist button {
   transition: transform 0.14s ease, background 0.14s ease;
 }
 
-form.waitlist button:hover { background: #fff; transform: translateY(-1px); }
-form.waitlist button:active { transform: translateY(0); }
+form.waitlist:not(.is-glass) button:hover { background: #fff; transform: translateY(-1px); }
+form.waitlist:not(.is-glass) button:active { transform: translateY(0); }
 
 .fine {
   font-size: 13.5px;

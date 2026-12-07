@@ -43,10 +43,46 @@ site/
   assets/lockup-dark.svg header lockup (mark + wordmark)
   assets/lockup-light.svg for light surfaces
   assets/favicon.svg     browser tab
+  assets/glass/          the built glass islands (hashed; see below)
   _headers               Cloudflare Pages cache and security headers
 ```
 
 Brand files are copies of `brand/`. Change the master, then copy.
+
+## The glass islands (FAQ and early-access form)
+
+The FAQ and the early-access field and button are
+[Liquid Glass](https://liquidglass.onemorethink.dev) components (MIT, drawn in WebGL2 on one
+shared canvas). They are built from `site-src/` and the result is committed under
+`site/assets/glass/`, so the deployed site keeps its no-build-step promise. `site-src/` is only
+needed when the mount code or the components change:
+
+```
+cd site-src
+npm install
+npm run build
+```
+
+`npm run build` runs Vite, then `scripts/write-tags.mjs`, which rewrites the tags between
+`<!-- glass:start -->` and `<!-- glass:end -->` in both pages. Do not edit those tags by hand: the
+asset names carry a hash because `/assets/*` is cached immutable.
+
+How it holds up:
+
+- The pages ship the native `<details>` FAQ and the plain email form. `site-src/src/glass.tsx`
+  waits until the FAQ or the band is 600 px from the viewport, then loads the React island and
+  replaces them; the native FAQ is hidden, the form keeps its element and submit handler and only
+  its field and button are swapped.
+- Without WebGL2 the components keep their frosted CSS look. Without JavaScript, or if the
+  island fails, the native controls stay exactly as they were.
+- The copied files in `site-src/src/components/liquid-glass/` are verbatim upstream: change them
+  only through props and class names, and pull updates from upstream instead of editing them.
+- The label above the field is visible text, not a visually hidden one, and the hidden `tag` field
+  is re-rendered by React with the value the UTM script had already put on it.
+
+Weights: the entry is 1.7 KB (1 KB gzip). The island is 412 KB (139 KB gzip) plus 67 KB of CSS
+(11 KB gzip), and it is requested only when the FAQ or the band comes near the viewport.
+
 
 ## Where the images come from
 

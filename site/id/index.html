@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,9 @@
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="../assets/hero.jpg" media="(min-width: 561px)">
 <link rel="stylesheet" href="../assets/styles.css">
+<!-- glass:start -->
+  <script type="module" src="../assets/glass/glass-D-4US3wW.js"></script>
+  <!-- glass:end -->
 <script>
   function setLang(l) {
     try { document.cookie = 'kembar_lang=' + l + ';path=/;max-age=31536000;samesite=lax'; } catch (e) {}
@@ -242,7 +245,7 @@
           <h2 id="waitlist-title">Jadi kelompok pertama.</h2>
           <p class="section-lede">Satu email untuk konfirmasi, satu lagi saat kelompokmu dibuka. Kami tidak menjanjikan tanggal sampai ada.</p>
           <form class="waitlist" method="post" action="https://buttondown.com/api/emails/embed-subscribe/bryyzxm" data-connect="bryyzxm">
-            <label class="skip" for="email-band">Alamat email</label>
+            <label class="field-label" for="email-band">Alamat email</label>
             <input id="email-band" type="email" name="email" placeholder="kamu@email.com" autocomplete="email" required>
             <input type="hidden" name="tag" value="site-id">
             <button type="submit">Minta akses awal</button>
@@ -310,7 +313,7 @@
           status.dataset.state = '';
           status.textContent = 'Membuka halaman konfirmasi…';
         }
-        form.querySelector('button').disabled = true;
+        form.querySelector('button[type="submit"]').disabled = true;
       });
     });
   })();
