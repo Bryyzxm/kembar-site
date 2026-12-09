@@ -126,7 +126,7 @@
             if (p && p.catch) p.catch(function () {});
           }
         });
-      }, { threshold: 0.25 }).observe(video);
+      }, { threshold: 0.01 }).observe(video);
     }
 
     if (rail) {

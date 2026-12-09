@@ -47,6 +47,8 @@ html {
 
 body {
   margin: 0;
+  /* the glass island's edge canvas bleeds a few px past its tile */
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
   font: 400 17px/1.6 var(--sans);
