@@ -38,9 +38,18 @@
   margin: 0;
 }
 
+/* The 180px basis is the row layout's minimum field width. At the page's own
+   720px breakpoint the form stacks, where a basis becomes a height and would
+   leave a 180px-tall field wrapper. */
 .glass-field {
-  flex: 1 1 180px;
+  flex: 0 0 auto;
   min-width: 0;
+}
+
+@media (min-width: 721px) {
+  .glass-field {
+    flex: 1 1 180px;
+  }
 }
 
 .glass-faq {

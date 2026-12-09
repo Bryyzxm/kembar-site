@@ -775,7 +775,10 @@ form.waitlist {
   margin-top: 26px;
   max-width: 470px;
 }
-form.waitlist input[type="email"] {
+/* The native controls only: once the glass island mounts it swaps them out and
+   adds .is-glass, and these unlayered rules would otherwise leak into the glass
+   (the paper disc on the clear droplet, ink-dark text on the dark glass). */
+form.waitlist:not(.is-glass) input[type="email"] {
   flex: 1;
   min-width: 0;
   height: 52px;
@@ -786,9 +789,9 @@ form.waitlist input[type="email"] {
   color: var(--on-ink);
   font: 400 15px/1 var(--sans);
 }
-form.waitlist input[type="email"]::placeholder { color: rgba(252, 255, 255, 0.55); }
-form.waitlist input[type="email"]:focus-visible { outline-color: var(--sky); }
-form.waitlist button {
+form.waitlist:not(.is-glass) input[type="email"]::placeholder { color: rgba(252, 255, 255, 0.55); }
+form.waitlist:not(.is-glass) input[type="email"]:focus-visible { outline-color: var(--sky); }
+form.waitlist:not(.is-glass) button {
   height: 52px;
   padding: 0 22px;
   border-radius: 999px;
@@ -799,8 +802,8 @@ form.waitlist button {
   cursor: pointer;
   transition: background-color 0.2s var(--ease), transform 0.25s var(--ease);
 }
-form.waitlist button:hover { background: #fff; transform: translateY(-1px); }
-form.waitlist button:disabled { opacity: 0.55; cursor: default; transform: none; }
+form.waitlist:not(.is-glass) button:hover { background: #fff; transform: translateY(-1px); }
+form.waitlist:not(.is-glass) button:disabled { opacity: 0.55; cursor: default; transform: none; }
 
 .status {
   min-height: 20px;
@@ -944,7 +947,8 @@ form.waitlist button:disabled { opacity: 0.55; cursor: default; transform: none;
   .proof-head p { text-align: left; }
   .panel-actions .btn { flex: 1; }
   form.waitlist { flex-direction: column; }
-  form.waitlist button { width: 100%; }
+  /* The submit only, native or glass: the glass clear droplet is a button too. */
+  form.waitlist button[type="submit"] { width: 100%; }
   .foot-inner { flex-direction: column; align-items: flex-start; gap: 14px; }
 }
 

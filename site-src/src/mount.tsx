@@ -104,7 +104,10 @@ function mountWaitlist() {
               />
             </div>
             <input type="hidden" name="tag" defaultValue={props.tag} />
-            <GlassButton type="submit" size="lg" className="w-full">
+            {/* No w-full: in the row layout the button sizes to its label and the
+                field takes the rest. Full width on a narrow screen comes from
+                the page's own column layout (button[type="submit"] in styles.css). */}
+            <GlassButton type="submit" size="lg">
               {props.buttonLabel}
             </GlassButton>
           </>,

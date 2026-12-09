@@ -47,7 +47,8 @@
         status.dataset.state = "";
         status.textContent = form.dataset.sending || "Opening the confirmation page…";
       }
-      form.querySelector("button").disabled = true;
+      /* The submit, not the first button: the glass field's clear droplet is one too. */
+      form.querySelector('button[type="submit"]').disabled = true;
     });
   });
 
