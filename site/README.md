@@ -38,7 +38,8 @@ site/
   assets/card-page.jpg       the captured page, with the line marked
   assets/card-motion.jpg     a diagram card built for one sentence
   assets/card-counter.jpg    a logo with a counter climbing to the number
-  assets/og.jpg              1200x630 share card
+  assets/og.jpg              1200x630 share card (English page)
+  assets/og-id.jpg           the same card with the Indonesian tagline
   assets/mark.svg        brand mark on the sky tile
   assets/lockup-dark.svg header lockup (mark + wordmark)
   assets/lockup-light.svg for light surfaces
@@ -112,11 +113,27 @@ ffmpeg -i $E/render-normalized.mp4 -filter_complex "\
 # the poster is the first frame of that video, so playback starts without a jump
 ffmpeg -i hero.mp4 -frames:v 1 -q:v 5 hero.jpg
 
-# share card
-ffmpeg -ss 14.9 -i $E/render-normalized.mp4 -frames:v 1 \
-  -vf "crop=1080:567:0:60,scale=1200:630" -q:v 4 og.jpg
-ffmpeg -ss 14.9 -i $E/render-normalized.mp4 -frames:v 1 \
-  -vf "crop=1080:567:0:60,scale=1200:630" -q:v 4 og.jpg
+# share cards: the brand card, not a frame from the edit (a busy frame reads as
+# noise at WhatsApp's square thumbnail). Content stays inside the centre 630px
+# square, because WhatsApp crops the 1200x630 image to that square.
+magick -background none assets/lockup-light.svg -resize 560x /tmp/lockup560.png
+python3 - <<'PY'
+from PIL import Image, ImageDraw, ImageFont
+BG, INK = (247, 245, 240), (7, 26, 36)
+lockup = Image.open('/tmp/lockup560.png').convert('RGBA')
+font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 32, index=0)
+def card(tagline, out):
+    img = Image.new('RGB', (1200, 630), BG)
+    lw, lh = lockup.size
+    x, y = (1200 - lw) // 2, 240
+    img.paste(lockup, (x, y), lockup)
+    d = ImageDraw.Draw(img)
+    bb = d.textbbox((0, 0), tagline, font=font)
+    d.text(((1200 - (bb[2] - bb[0])) / 2 - bb[0], y + lh + 50), tagline, font=font, fill=INK)
+    img.save(out, quality=92, optimize=True)
+card('The edit that looks like you.', 'assets/og.jpg')
+card('Edit yang kelihatan kamu yang bikin.', 'assets/og-id.jpg')
+PY
 
 # the three cards
 ffmpeg -ss 3.0  -i $E/render-normalized.mp4 -frames:v 1 -vf "crop=1080:675:0:60" -q:v 3 card-page.jpg
