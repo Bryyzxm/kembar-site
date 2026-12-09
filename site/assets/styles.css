@@ -43,6 +43,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 88px;
   scrollbar-color: #c9c3b8 transparent;
+  /* the glass island's edge canvas bleeds a few px past its tile */
+  overflow-x: clip;
 }
 
 body {
