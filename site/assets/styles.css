@@ -858,7 +858,7 @@ form.waitlist:not(.is-glass) button:disabled { opacity: 0.55; cursor: default; t
   color: var(--muted);
 }
 .foot-inner img { height: 22px; width: auto; display: block; }
-.foot-inner nav { display: flex; gap: 20px; }
+.foot-inner nav { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .foot-inner a { color: var(--muted); }
 .foot-inner a:hover { color: var(--ink); }
 
