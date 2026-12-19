@@ -21,7 +21,10 @@ The page sells one product, not a repository:
 ## Interactive comparison
 
 The hero compares `kembar-raw.mp4` (70.8 s, left) and `kembar-edit.mp4` (34 s, right).
-The first view uses stills. Play starts both silent videos at normal speed, with the
+The first view uses stills. At 680 CSS pixels and below, the interactive hero opens
+on the edit alone. Raw, Compare and Edit select the view; Reset restores the edit.
+Switching out of single-track playback restores stills. In Compare, the divider
+is draggable and Play starts both silent videos at normal speed, with the
 edit driving the clock. The same elapsed time can show different speech after cuts.
 Move the divider all the way to either side before pressing Play to watch that video
 alone, including the full raw take. During two-track playback, dragging the tear

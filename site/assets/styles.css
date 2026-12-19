@@ -44,7 +44,7 @@ h1, h2 { font: 400 clamp(46px,5.3vw,89px)/.99 Georgia, 'Times New Roman', serif;
 }
 .hero nav { position: relative; display: flex; gap: clamp(16px, 2.6vw, 48px); align-items: center; padding: 0 clamp(14px,2vw,38px); height: var(--head); font-weight: 550 }
 .brand { margin-right: auto; padding: 10px 18px; background: white }
-.mobile-nav { display: none }
+.mobile-nav, .views { display: none }
 .lang, .nav-jump { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; text-shadow: 0 1px 6px #002447 }
 .lang { font-size: 14px }
 .lang svg { width: 19px }
@@ -224,10 +224,10 @@ footer span a { text-decoration: underline }
   .hero header p { max-width: 46ch }
 }
 @media (max-width: 680px) {
-  body { padding: 4px }
-  .hero { --head: 72px; --foot: 82px; --print-h: min(65vw,38svh); --mid: 58%; height: max(620px,100svh - 8px) }
-  .hero nav { padding-inline: 10px; gap: 10px; font-size: 13px; z-index: 4 }
-  .brand { padding: 10px; margin-right: -10px; height: 44px; display: grid; align-items: center }
+  body { padding: 0 }
+  .hero { --head: 72px; --foot: 82px; --print-h: min(65vw,38svh); --mid: 58%; height: max(620px,100svh) }
+  .hero nav { padding-inline: 14px; gap: 8px; font-size: 14px; z-index: 4 }
+  .brand { padding: 7px; margin-right: -8px; height: 44px; display: grid; align-items: center }
   .mobile-nav { display: block; border: none; margin-right: auto; color: var(--ink); background: white }
   .mobile-nav summary { display: grid; width: 40px; height: 44px; padding: 0; place-items: center; justify-content: center; color: white; background: #075077; border: 3px solid white }
   .mobile-nav summary::after { display: none }
@@ -252,7 +252,7 @@ footer span a { text-decoration: underline }
   .drag { left: clamp(26px, var(--tear), 100% - 26px) }
   .knob svg { width: 24px }
   .drag span { top: calc(50% + var(--print-h)/2 + 22px); font-size: 13px }
-  .transport { width: calc(100% - 24px); padding: 4px; gap: 6px; bottom: 14px }
+  .transport { padding: 4px; gap: 6px }
   .clock, .moment { position: absolute; right: 0; bottom: 100%; background: var(--ink); font-size: 12px; line-height: 18px; padding: 5px 9px; pointer-events: none }
   .moment { right: 69px; width: auto }
   .clock { width: 69px; text-align: right }
@@ -260,10 +260,6 @@ footer span a { text-decoration: underline }
   .film::before { top: 9px }
   .preview { --gap: 36px; width: 132px }
   .preview::before { height: 96px }
-  .sheet { padding: 14px; font-size: 15px }
-  .tabs button, .choices button { font-size: 13px }
-  .demo { min-height: 400px; padding: 22px 14px }
-  .enhanced .demo { min-height: clamp(420px, 60vw + 192px, 482px) }
   .line { grid-template-columns: 72px 1fr }
   time { font-size: 12px }
   .bar span, dt { font-size: 13px }
@@ -274,17 +270,9 @@ footer span a { text-decoration: underline }
 }
 @media (max-width: 380px) {
   .lang svg { display: none }
-  .hero nav { gap: 8px }
-  .hero header p { font-size: 14px }
-  .hero header { margin-top: 8px }
-  .brand { padding: 6px; margin-right: -8px }
   .brand img { width: 72px }
-  .hero nav { padding-inline: 6px; font-size: 12px }
-  nav .cta { padding: 0 8px }
   .badge, .edited .badge { font-size: 10px }
   .mistake { font-size: 10px }
-  .sheet { padding: 11px }
-  .demo { padding-inline: 9px }
 }
 @media (max-height: 720px) and (max-width:680px) {
   .hero { --print-h: min(58vw,35svh); --mid: 58% }
@@ -308,6 +296,70 @@ footer span a { text-decoration: underline }
 }
 @media (min-width:681px) and (max-aspect-ratio: 4/5) {
   .hero { --mid: 55% }
+}
+/* Keep the two-print fallback until the comparison controls are ready. */
+@media (max-width: 680px) {
+  .hero:has(.views:not(.js-only)) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100svh;
+    background: linear-gradient(#002541cc, #00375a99 35%, transparent 68%, #00244266),
+      var(--clouds) center / cover;
+    --mid: 50%;
+    --print-h: min(119vw, clamp(314px, 100svh - 464px, 540px));
+  }
+  .mobile-nav summary, .lang { width: 44px; justify-content: center }
+  nav .cta { padding-inline: 10px }
+  .hero header { margin: 10px auto 20px; padding-inline: 16px }
+  h1 { font-size: clamp(38px,12vw,58px) }
+  .hero header p { font-size: 16px; line-height: 1.4; max-width: 38ch }
+  .views {
+    display: flex; align-self: center; width: min(100% - 32px, 390px);
+    background: var(--ink); color: white; padding: 4px;
+  }
+  .views button { flex: 1; min-height: 44px; font-size: 14px; font-weight: 600 }
+  .views span { font-weight: 400; font-size: 12px }
+  .views [aria-pressed=true] { background: var(--paper); color: var(--ink) }
+  .views button:last-child[aria-pressed=true] { background: var(--pink); color: #150008 }
+  .views:not(.js-only) + .stage {
+    position: relative; flex: 1 0 auto; height: calc(var(--print-h) + 48px);
+  }
+  .views:not(.js-only) + .stage :is(.sky, .badge, #hint),
+  .views:not(.js-only) + .stage::after,
+  .views:not(.js-only) + .stage .raw::before,
+  .views:not(.js-only) + .stage .raw::after { display: none }
+  .views:not(.js-only) + .stage .print {
+    max-width: none;
+    height: calc(min(69vw, var(--print-h)) * (1 - var(--pan)) + var(--print-h) * var(--pan));
+  }
+  .raw .print { --pan: var(--raw-pan, 0) }
+  .edited .print { --pan: var(--edit-pan, 0) }
+  .stage .split { top: 0; height: 100% }
+  /* On a single clip, keep taps on the picture from changing the view. */
+  .stage:has(.side[aria-hidden=true]) .split { pointer-events: none }
+  .stage:has(.side[aria-hidden=true]):not(:focus-within) .drag { visibility: hidden }
+  .stage .edge { mask-image: linear-gradient(transparent, black 15% 85%, transparent) }
+  .stage:has([aria-hidden=true].side) .edge { opacity: 0 }
+  .stage:has([aria-hidden=true].side) .mistake { font-size: 15px }
+  .transport { position: relative; left: auto; transform: none; bottom: auto; align-self: center;
+    width: min(100% - 32px, 420px); margin: 28px auto 16px }
+  #how { padding-block: 40px }
+  .copy { margin-block: 22px }
+  h2 { font-size: clamp(36px,10vw,46px) }
+  .demo, .enhanced .demo { margin-inline: calc(-1 * var(--pad)); padding: 24px var(--pad); min-height: auto }
+  .sheet { font-size: 16px; padding: 16px }
+  .words button, .choices button { min-height: 44px }
+  .tabs button, .choices button { font-size: 14px }
+  #faq h2 { margin-bottom: 16px }
+}
+@media (max-width: 370px) {
+  .hero nav { padding-inline: 8px; font-size: 12px; gap: 4px }
+  .brand { margin-right: -4px }
+  nav .cta { padding-inline: 6px }
+  .views button { font-size: 13px }
+  .views span { display: block }
+  .line { grid-template-columns: 1fr; gap: 4px }
 }
 @media (forced-colors: active) {
   .knob, .play, .badge, .tabs button, .choices button { border: 1px solid ButtonText }

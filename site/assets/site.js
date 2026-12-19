@@ -278,6 +278,8 @@
   editSide.style.clipPath = `polygon(100% 0,${contour},100% 100%)`;
   const lip = points.map(({x,y,w}) => `${32+x-w}px ${y}`).concat(points.reverse().map(({x,y}) => `${34+x}px ${y}`));
   stage.style.setProperty('--lip',`polygon(${lip.join(',')})`);
+  const compact = matchMedia('(max-width: 680px)');
+  const views = all('.views button');
   function position(value) {
     split.value = value;
     // Leave the grip reachable even when a single frame is selected.
@@ -287,6 +289,8 @@
     hero.style.setProperty('--raw-pan',Math.max(0,centered));
     hero.style.setProperty('--edit-pan',Math.max(0,-centered));
     const onlyRaw = value >= 94, onlyEdit = value <= 6;
+    const selected = onlyRaw ? 100 : onlyEdit ? 0 : 50;
+    for (const button of views) button.setAttribute('aria-pressed', +button.dataset.split === selected);
     rawSide.setAttribute('aria-hidden',onlyEdit);
     editSide.setAttribute('aria-hidden',onlyRaw);
     const label = onlyRaw ? text('Raw take','Rekaman asli') : onlyEdit ? text('Kembar edit','Edit Kembar') : text(`${value}% raw, ${100-value}% edited`,`${value}% rekaman, ${100-value}% hasil edit`);
@@ -299,7 +303,8 @@
     position(value);
   }
   const initial = +rail.defaultValue;
-  show(initial,50);
+  function restoreView() { show(initial,compact.matches ? 0 : 50) }
+  restoreView();
 
   let playing = false;
   let playRequest = 0;
@@ -332,7 +337,20 @@
   }
   one('.reset').addEventListener('click', () => {
     stop();
-    show(initial,50);
+    restoreView();
+  });
+  for (const button of views) button.addEventListener('click', () => {
+    const value = +button.dataset.split;
+    if (button.getAttribute('aria-pressed') === 'true' && value !== 50) return;
+    if (!master.hidden && active.length === 2) {
+      position(value);
+      return;
+    }
+    stop();
+    show(value === 100 ? 0 : initial,value);
+  });
+  compact.addEventListener('change', () => {
+    if (!playing && master.hidden && +rail.value === initial) restoreView();
   });
   onScrub(split, () => {
     hidePreview();
@@ -390,14 +408,15 @@
       if (playing) pause();
       const x = +split.value;
       // Keep the split unless it would conceal the chosen frame.
-      show(n, n < 3 ? Math.max(x,50) : Math.min(x,50));
+      const single = compact.matches && (x <= 6 || x >= 94);
+      show(n, single ? (n < 3 ? 100 : 0) : n < 3 ? Math.max(x,50) : Math.min(x,50));
     }
     peekPosition();
   });
   rail.addEventListener('pointerup', hidePreview);
   function playbackError() {
     stop();
-    show(initial,50);
+    restoreView();
     hint.hidden = true;
     status.textContent = text('Video unavailable. Use the slider to inspect stills.','Video tidak tersedia. Geser untuk melihat frame.');
   }
@@ -460,7 +479,7 @@
     video.addEventListener('ended', () => {
       if (video !== master || master.hidden) return;
       stop();
-      show(initial,50);
+      restoreView();
     });
   });
   motion.addEventListener('change', () => {
