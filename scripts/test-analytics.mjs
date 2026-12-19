@@ -1,0 +1,134 @@
+// No browser, outbound connections, or live form submissions.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const code = readFileSync(new URL('../site/assets/analytics.js', import.meta.url), 'utf8');
+const requests = [];
+const storage = new Map();
+function page(measurement = 'on', blocked = false, config = {}) {
+  const handlers = {};
+  const events = {addEventListener: (name, fn) => { handlers[name] = fn; }};
+  const box = {...events};
+  const tag = {value: 'site-utm:CANARY'};
+  const form = {...events, elements: {tag}};
+  const label = {hidden: true, querySelector: () => box, after() {}};
+  const retry = {...events};
+  runInNewContext(code, {
+    crypto, URLSearchParams, URL, window: events,
+    document: {
+      documentElement: {lang: 'en'}, createElement: () => retry,
+      currentScript: {dataset: {measurement}},
+      querySelector: s => s === '#measurement' ? label : form,
+      referrer: config.referrer ?? 'https://CANARY.invalid/?token=CANARY'
+    },
+    location: {hostname:'site.invalid', search: config.search ?? '?utm_source=tiktok&email=CANARY'},
+    sessionStorage: {getItem: k => k === 'kembar_ref' && config.prior},
+    localStorage: {
+      getItem(k) { if (blocked) throw Error(); return storage.get(k) ?? null; },
+      setItem(k, v) { if (config.noWrite) throw Error(); storage.set(k, v); },
+      removeItem: k => storage.delete(k)
+    },
+    fetch(path, opts) {
+      assert.equal(path, '/api/landing-measurement');
+      assert.equal(opts.credentials, 'omit');
+      assert.equal(opts.referrerPolicy, 'origin');
+      assert.ok(!opts.body.includes('CANARY'));
+      requests.push(JSON.parse(opts.body));
+      return Promise.resolve({ok: !config.offline});
+    }
+  });
+  return {box, handlers, label, tag, retry};
+}
+for (const locale of ['', 'id/']) {
+  const html = readFileSync(new URL(`../site/${locale}index.html`, import.meta.url), 'utf8');
+  assert.match(html, /method="post" action="https:\/\/buttondown.com\/api\/emails\/embed-subscribe\/bryyzxm"/);
+  assert.match(html, /data-measurement="off"/);
+  assert.match(html, /id="measurement"><input type="checkbox" autocomplete="off">/);
+}
+assert.ok(page('off').label.hidden);
+assert.ok(page('on', true).label.hidden);
+const first = page();
+first.handlers.submit();
+assert.equal(requests.length, 0);
+assert.equal(first.tag.value, 'site-utm:CANARY');
+first.box.checked = true;
+first.handlers.change();
+const next = page();
+assert.ok(next.box.checked);
+next.handlers.online();
+next.handlers.submit();
+assert.match(next.tag.value, /^k1-tiktok-[a-f0-9]{32}$/);
+assert.equal(new Set(requests.map(r => r.visitor)).size, 1);
+assert.deepEqual(requests.map(r => r.event), ['visit', 'visit', 'visit', 'submit']);
+assert.ok(next.tag.value.endsWith(requests.at(-1).journey));
+next.box.checked = false;
+next.handlers.change();
+first.handlers.submit();
+assert.equal(requests.at(-1).event, 'revoke');
+assert.equal(first.tag.value, 'site-utm:CANARY');
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(storage.size, 0);
+assert.equal(page().box.checked, false);
+
+// Exercise the optional gateway using the exact payloads from the submit handler.
+import gateway from './measurement-worker.mjs';
+const origin = 'https://site.invalid';
+const env = {KEMBAR_ANALYTICS:'1', LANDING_ORIGIN:origin, EDITOR_ORIGIN:'https://editor.invalid',
+  KEMBAR_RELAY_SECRET:'s'.repeat(32),
+  ASSETS:{fetch:async () => new Response('<script data-measurement="off">', {headers:{'Content-Type':'text/html'}})}};
+const html = await (await gateway.fetch(new Request(origin), env)).text();
+assert.match(html, /measurement="on"/);
+assert.ok(!html.includes(env.KEMBAR_RELAY_SECRET));
+const post = (payload, from=origin, settings=env, length) => {
+  const body = JSON.stringify(payload);
+  return gateway.fetch(new Request(origin+'/api/landing-measurement', {method:'POST',body,
+    headers:{Origin:from, 'Content-Length':String(length ?? body.length), 'Content-Type':'application/json',
+      Cookie:'CANARY', Authorization:'CANARY', 'X-Kembar-Relay':'CANARY', Referer:'https://CANARY.invalid'}}), settings);
+};
+const forwarded = [];
+globalThis.fetch = async (url, options) => {
+  forwarded.push({url,options});
+  return new Response('{}');
+};
+assert.equal((await post(requests[0], 'https://other.invalid')).status, 403);
+assert.equal((await post({...requests[0],note:'CANARY'})).status, 400);
+assert.equal((await post({...requests[0],event:['visit']})).status, 400);
+assert.equal((await post(requests[0], origin, {...env,KEMBAR_RELAY_SECRET:undefined})).status, 403);
+assert.equal((await post(requests[0], origin, {...env,EDITOR_ORIGIN:origin})).status, 403);
+assert.equal((await post('x'.repeat(513))).status, 413);
+assert.equal((await post('x'.repeat(513), origin, env, 32)).status, 413);
+assert.equal(forwarded.length, 0);
+for (const data of requests) assert.equal((await post(data)).status, 204);
+assert.ok(!JSON.stringify(forwarded).includes('CANARY'));
+assert.ok(forwarded.every(x => x.url === env.EDITOR_ORIGIN+'/api/landing-measurement'));
+assert.ok(forwarded.every(x => x.options.headers['X-Kembar-Relay'] === env.KEMBAR_RELAY_SECRET));
+
+for (const [prior, expected] of [['youtu.be','youtube'],['t.co','x'],['www.twitter.com','x'],
+  ['google.co.id','google'],['google.co.id.invalid','other']]) {
+  storage.clear();
+  const config = {search:'', referrer:origin+'/id/', prior};
+  const a = page('on', false, config), b = page();
+  for (const tab of [a,b]) {
+    tab.box.checked = true;
+    tab.handlers.change();
+    assert.equal(requests.at(-1).channel, expected);
+  }
+  assert.equal(requests.at(-2).visitor, requests.at(-1).visitor);
+  config.noWrite = config.offline = true;
+  a.box.checked = false;
+  a.handlers.change();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.at(-1).event, 'revoke');
+  assert.equal(a.retry.hidden, false);
+  assert.ok(!a.box.checked && a.box.disabled);
+  a.handlers.submit();
+  assert.equal(a.tag.value, 'site-utm:CANARY');
+  config.offline = false;
+  a.handlers.online();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests.at(-2), requests.at(-1));
+  assert.equal(a.retry.hidden, true);
+  assert.equal(storage.size, 0);
+}
+if (process.argv.includes('--fixture')) console.log(JSON.stringify(forwarded.map(x => JSON.parse(x.options.body))));

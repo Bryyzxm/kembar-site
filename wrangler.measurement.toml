@@ -1,0 +1,13 @@
+name = "kembar-measurement-sandbox"
+main = "scripts/measurement-worker.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./site"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+KEMBAR_ANALYTICS = "0"
