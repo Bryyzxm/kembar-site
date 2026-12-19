@@ -20,22 +20,17 @@ The page sells one product, not a repository:
 
 ## Interactive comparison
 
-The hero compares two excerpts from the same project. `assets/site.js` also maps the
-comparison and highlights ranges to eleven stills; their timecodes refer to the raw or
-rendered source, not the montage. The initial comparison does not load video. Play
-starts two muted excerpts: `raw-excerpt.mp4` (7.60–20.30 s in the original take) and `hero.mp4`
-(the five highlights below). These show different moments in the same project:
-the unbroken false start and retake on the left, edited highlights on the right.
-The rail then seeks within the 12.7 s montage. Moving the paper edge returns to stills.
-The 53.5 s / 33.9 s labels describe the complete take and cut (`paper-edit.md`).
-`review.json` records approval of cut 1 and edit 3.
+The hero compares `kembar-raw.mp4` (70.8 s, left) and `kembar-edit.mp4` (34 s, right).
+The first view uses stills. Play starts both silent videos at normal speed, with the
+edit driving the clock. The same elapsed time can show different speech after cuts.
+Move the divider all the way to either side before pressing Play to watch that video
+alone, including the full raw take. Moving the divider returns to stills.
 
 The background is a local WebP resize of the cloud layer referenced by `sky-tear.html`.
-Check rights for that illustration before publishing. The editorial examples are
-separate from that backdrop: the paper edit supplies the false start at 7.60 s and
-the gap from 10.36 to 12.36 s. Style illustrates three references with frames from
-one video and properties of the 50/50 profile in `style.json`. The approval choices
-only affect this demo. The Visuals counter runs once when selected, unless the
+Check rights for that illustration before publishing. The Cut example shows the
+repeated phrase around 25.29 s and the pause from 26.03 to 27.07 s. Style illustrates
+three references with frames from one video. The approval choices only affect this
+demo. The Visuals timeline runs once when selected, unless the
 visitor requests less motion. Without JS, both prints, all four feature sections,
 the still examples, FAQ and native form are available.
 
@@ -46,31 +41,16 @@ stays on the page. Avoid sending test addresses to the live list.
 
 ## Where the images come from
 
-Every proof frame is a frame from one real edit made by the editor:
+The source files are `kembar-master-cf8b903a (2).mp4` (edit) and `2026-11-20 13-31-53.mp4`
+(raw). Both web copies run at 30 fps, H.264, with faststart and no audio. The edit is
+720×1280 and the raw copy is 540×960. `assets/site.js` lists the eleven still times.
+Use the same order for `kembar-highlights.jpg`. Sample 25 evenly spaced frames per
+video for the playback strips. Crop `720:450:0:132` from the edit for the three cards
+at 6, 16 and 26 seconds, and for `kembar-timeline.mp4` from 13.9 to 18.1 seconds.
 
-`/Users/bryyzxm/video_edit/edits/video-20261115-110838-2`
-
-The edit is a 50/50 split, 9:16, 34 seconds, rendered from `render-normalized.mp4`. The take it came
-from is `.source-cfr.mp4` in the same folder. The UI around the frames demonstrates editor states; the frames themselves are real.
-
-Regenerate with `ffmpeg` (the frame times are chosen for the card each one shows):
+Regenerate the share cards from `site/`:
 
 ```
-E=/Users/bryyzxm/video_edit/edits/video-20261115-110838-2
-
-# the hero video: five moments, hard cut, no audio, 640x1138, about 950 KB
-ffmpeg -i $E/render-normalized.mp4 -filter_complex "\
-[0:v]trim=14.9:18.2,setpts=PTS-STARTPTS,scale=640:-2,fps=30[a];\
-[0:v]trim=0.9:4.2,setpts=PTS-STARTPTS,scale=640:-2,fps=30[b];\
-[0:v]trim=7.9:9.6,setpts=PTS-STARTPTS,scale=640:-2,fps=30[c];\
-[0:v]trim=22.2:24.6,setpts=PTS-STARTPTS,scale=640:-2,fps=30[d];\
-[0:v]trim=29.6:31.6,setpts=PTS-STARTPTS,scale=640:-2,fps=30[e];\
-[a][b][c][d][e]concat=n=5:v=1:a=0[out]" -map "[out]" \
-  -c:v libx264 -profile:v main -pix_fmt yuv420p -crf 30 -preset slow -movflags +faststart -an hero.mp4
-
-# the poster is the first frame of that video, so playback starts without a jump
-ffmpeg -i hero.mp4 -frames:v 1 -q:v 5 hero.jpg
-
 # share cards: the brand card, not a frame from the edit (a busy frame reads as
 # noise at WhatsApp's square thumbnail). Content stays inside the centre 630px
 # square, because WhatsApp crops the 1200x630 image to that square.
@@ -93,22 +73,7 @@ card('The edit that looks like you.', 'assets/og.jpg')
 card('Edit yang kelihatan kamu yang bikin.', 'assets/og-id.jpg')
 PY
 
-# the three cards
-ffmpeg -ss 3.0  -i $E/render-normalized.mp4 -frames:v 1 -vf "crop=1080:675:0:60" -q:v 3 card-page.jpg
-ffmpeg -ss 14.9 -i $E/render-normalized.mp4 -frames:v 1 -vf "crop=1080:675:0:60" -q:v 3 card-motion.jpg
-ffmpeg -ss 30.1 -i $E/render-normalized.mp4 -frames:v 1 -vf "crop=1080:675:0:60" -q:v 3 card-counter.jpg
-
-# the two strips: 8 frames each, 155x276, tiled to 1240x276
-for t in 2 9 16 23 30 37 44 51; do ffmpeg -ss $t -i $E/.source-cfr.mp4 -frames:v 1 -q:v 2 "src/%02d.jpg"; done
-for t in 1.0 4.2 8.6 11.9 14.9 18.6 23.3 30.0; do ffmpeg -ss $t -i $E/render-normalized.mp4 -frames:v 1 -q:v 2 "ren/%02d.jpg"; done
-ffmpeg -framerate 1 -i src/%02d.jpg -vf "scale=155:276,tile=8x1" -frames:v 1 -q:v 4 proof-before.jpg
-ffmpeg -framerate 1 -i ren/%02d.jpg -vf "scale=155:276,tile=8x1" -frames:v 1 -q:v 4 proof-after.jpg
-sips -Z 720 -s formatOptions 46 proof-before.jpg --out proof-before-sm.jpg
-sips -Z 720 -s formatOptions 46 proof-after.jpg  --out proof-after-sm.jpg
 ```
-
-The loop above overwrites `src/01.jpg` every time as written; give each iteration its own filename
-(the shipped files were made with a counter).
 
 ## Deploy
 

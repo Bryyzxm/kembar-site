@@ -53,29 +53,29 @@
   });
   const tabs = all('[role=tab]');
   const panels = all('.feature');
-  const counter = one('.visuals video');
+  const timeline = one('.visuals video');
   const cards = all('.visuals figure');
   const choices = all('.visuals button');
-  function stopCounter() {
-    counter.pause();
-    counter.hidden = true;
+  function stopTimeline() {
+    timeline.pause();
+    timeline.hidden = true;
   }
   function selectCard(n) {
-    stopCounter();
+    stopTimeline();
     cards.forEach((card,i) => {
       card.hidden = i !== n;
       choices[i].setAttribute('aria-pressed', i === n);
     });
     if (n === 2 && !motion.matches) {
-      counter.currentTime = 0;
-      counter.play().catch(stopCounter);
+      timeline.currentTime = 0;
+      timeline.play().catch(stopTimeline);
     }
   }
-  counter.addEventListener('playing', () => { counter.hidden = false });
+  timeline.addEventListener('playing', () => { timeline.hidden = false });
   choices.forEach((button,i) => button.addEventListener('click', () => selectCard(i)));
   selectCard(0);
   function selectTab(n) {
-    stopCounter();
+    stopTimeline();
     tabs.forEach((tab,i) => {
       tab.tabIndex = i === n ? 0 : -1;
       tab.setAttribute('aria-selected', i === n);
@@ -98,12 +98,14 @@
   selectTab(0);
   one('#how').classList.add('enhanced');
   const words = all('.words button');
+  const result = one('.transcript .result');
+  const originalResult = result.textContent;
   words.forEach(button => {button.disabled = false});
   words.forEach(button => button.addEventListener('click', () => {
     const restored = button.getAttribute('aria-pressed') === 'false';
     button.setAttribute('aria-pressed', restored);
     const count = words.filter(word => word.getAttribute('aria-pressed') === 'true').length;
-    one('.transcript .result').textContent = count ? text(`Words restored: ${count}`, `${count} kata dikembalikan`) : text('Retake kept · 19.6 s removed from the take','Retake dipakai · 19,6 dtk dipotong dari rekaman');
+    result.textContent = count ? text(`Words restored: ${count}`, `${count} kata dikembalikan`) : originalResult;
   }));
   const review = all('.approval .choices button');
   const stills = all('.stills button');
@@ -145,16 +147,17 @@
 
   // Frame names and original timecodes. The rail visits cuts in editorial order.
   const frames = [
-    ['take',7.6,text('False start','Salah ucap'),raw.alt],
-    ['pause',11.05,text('Two-second pause','Pause dua detik')],
-    ['restart',13,'Retake'], ['clean',5.9,text('Clean cut','Hasil cut')],
-    ['still-3',14.9,'Diagram',edited.alt],
-    ['word',8.14,'Caption: github'], ['still-2',8.6,'Caption: reddit'],
-    ['still-1',3,text('Webpage','Halaman asli')], ['still-4',23.3,'Card: Telegram'],
-    ['counting',29.94,'Counter: 411'], ['still-5',30.33,'Approved · 460']
+    ['kembar-raw-1',25.5,text('False start','Salah ucap'),raw.alt],
+    ['kembar-raw-2',26.5,'Pause'], ['kembar-raw-3',27.5,'Retake'],
+    ['kembar-edit-1',2,'Caption'], ['kembar-edit-2',6,'Diagram'],
+    ['kembar-edit-3',12,text('Clean cut','Hasil cut')],
+    ['kembar-edit-4',16,'Timeline',edited.alt],
+    ['kembar-edit-5',22,'Audio'], ['kembar-edit-6',26,'Subtitle'],
+    ['kembar-edit-7',28,text('Chart','Grafik')], ['kembar-edit-8',32,'Kembar']
   ];
   function stamp(time) {
-    return '00:' + time.toFixed(1).padStart(4,'0');
+    const tenths = Math.round(time * 10);
+    return String(Math.floor(tenths / 600)).padStart(2,'0') + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4,'0');
   }
   function shot(img, index) {
     const [name, ,label,description] = frames[index];
@@ -171,7 +174,7 @@
     shot(raw,index < 3 ? index : 0);
     shot(edited,Math.max(3,index));
     mistake.hidden = index === 2;
-    mistake.firstElementChild.textContent = index === 1 ? text('Pause · 2 s','Pause · 2 dtk') : 'Dia ini narik dari lap…';
+    mistake.firstElementChild.textContent = index === 1 ? text('Pause · 1 s','Pause · 1 dtk') : 'Geser-geser tadi…';
   }
 
   // Shared contour keeps the two layers registered. Generate once, then only
@@ -199,7 +202,7 @@
     const onlyRaw = value >= 94, onlyEdit = value <= 6;
     rawSide.setAttribute('aria-hidden',onlyEdit);
     editSide.setAttribute('aria-hidden',onlyRaw);
-    const label = onlyRaw ? text('Raw take','Rekaman asli') : onlyEdit ? 'Approved' : text(`${value}% raw, ${100-value}% edited`,`${value}% rekaman, ${100-value}% hasil edit`);
+    const label = onlyRaw ? text('Raw take','Rekaman asli') : onlyEdit ? text('Kembar edit','Edit Kembar') : text(`${value}% raw, ${100-value}% edited`,`${value}% rekaman, ${100-value}% hasil edit`);
     split.setAttribute('aria-valuetext',label + ' · ' + frames[rail.value][2]);
     hint.hidden = value !== 50;
   }
@@ -207,13 +210,14 @@
     frame(index);
     position(value);
   }
-  show(4,50);
+  const initial = +rail.value;
+  show(initial,50);
 
   let playing = false;
   let playRequest = 0;
   function setPlaying(state) {
     playing = state;
-    play.setAttribute('aria-label',state ? text('Pause excerpts','Jeda cuplikan') : text('Play excerpts','Putar cuplikan'));
+    play.setAttribute('aria-label',state ? text('Pause video','Pause video') : text('Play video','Putar video'));
     one('.play path').setAttribute('d',state ? 'M4 2h4v16H4zM12 2h4v16h-4z' : 'M4 2 18 10 4 18Z');
   }
   function pause() {
@@ -223,23 +227,25 @@
   }
   function stop() {
     pause();
-    transport.classList.remove('playback');
+    transport.classList.remove('playback','raw-only');
     videos.forEach(video => {video.hidden = true});
     status.textContent = '';
-    rail.max = 10;
+    rail.max = frames.length - 1;
     rail.step = 1;
     rail.setAttribute('aria-label',text('Edit highlights','Cuplikan hasil edit'));
   }
   split.addEventListener('input', () => {
     stop();
     const x = +split.value;
-    const index = [85,75,66,58,46,39,32,25,18,11,0].findIndex(start => x >= start);
+    const index = [91,84,77,70,63,56,46,36,26,16,0].findIndex(start => x >= start);
     show(index,x);
   });
   const rawVideo = videos[0], editVideo = videos[1];
+  let active = videos;
+  let master = editVideo;
   function syncTime() {
-    if (editVideo.hidden) return;
-    const t = editVideo.currentTime;
+    if (master.hidden) return;
+    const t = master.currentTime;
     clock.textContent = stamp(t);
     rail.value = t;
     rail.setAttribute('aria-valuetext',stamp(t));
@@ -247,9 +253,8 @@
   }
   rail.addEventListener('input', () => {
     const n = +rail.value;
-    if (!editVideo.hidden) {
-      editVideo.currentTime = n;
-      rawVideo.currentTime = n;
+    if (!master.hidden) {
+      active.forEach(video => {video.currentTime = n});
       syncTime();
     } else {
       const x = +split.value;
@@ -259,54 +264,56 @@
   });
   function playbackError() {
     stop();
-    show(4,50);
+    show(initial,50);
     hint.hidden = true;
     status.textContent = text('Video unavailable. Use the slider to inspect stills.','Video tidak tersedia. Geser untuk melihat frame.');
   }
   play.addEventListener('click', async () => {
     if (playing) { pause(); return }
     const request = ++playRequest;
-    if (editVideo.hidden || editVideo.ended) {
-      // The reel is a montage. Start on the selected card when it occurs there.
+    if (master.hidden || master.ended) {
+      // Both sides play at normal speed. At either extreme play the full selected source.
       const selected = +rail.value;
-      const start = [0,3.45,5.4,0,0,6.84,7.3,5.4,9.4,11.04,11.43][selected];
-      position(50);
-      moment.textContent = text('Preview','Cuplikan');
+      const onlyRaw = +split.value >= 94, onlyEdit = +split.value <= 6;
+      master = onlyRaw ? rawVideo : editVideo;
+      active = onlyRaw || onlyEdit ? [master] : videos;
+      const start = selected === initial || onlyRaw || onlyEdit ? 0 : frames[selected][1];
+      if (active.length === 2) position(50);
+      transport.classList.toggle('raw-only',onlyRaw);
+      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Kembar edit','Edit Kembar');
       hint.hidden = true;
       mistake.hidden = true;
-      rail.max = 12.7;
-      rail.step = .1;
-      rail.setAttribute('aria-label',text('Preview time','Waktu cuplikan'));
-      editVideo.currentTime = start;
-      rawVideo.currentTime = start;
+      rail.step = 'any';
+      rail.setAttribute('aria-label',text('Video time','Waktu video'));
+      active.forEach(video => {video.currentTime = start});
     }
     status.textContent = '';
     setPlaying(true);
     try {
-      await Promise.all(videos.filter(v => !v.ended).map(v => v.play()));
+      await Promise.all(active.map(v => v.play()));
       if (request !== playRequest) return;
+      rail.max = master.duration;
       transport.classList.add('playback');
-      videos.forEach(video => {video.hidden = false});
+      active.forEach(video => {video.hidden = false});
       syncTime();
     } catch (error) {
       if (request === playRequest) playbackError();
     }
   });
-  editVideo.addEventListener('timeupdate',syncTime);
-  function alignExcerpts() {
-    if (!playing || editVideo.hidden || rawVideo.seeking) return;
-    const target = Math.min(editVideo.currentTime,rawVideo.duration);
-    if (Math.abs(rawVideo.currentTime-target) > .25) rawVideo.currentTime = target;
-  }
-  videos.forEach(video => video.addEventListener('timeupdate',alignExcerpts));
-  editVideo.addEventListener('seeked', () => {
-    if (playing && !editVideo.hidden && rawVideo.paused && editVideo.currentTime < rawVideo.duration) {
-      rawVideo.play().catch(() => {if (playing) playbackError()});
-    }
+  videos.forEach(video => {
+    video.addEventListener('timeupdate', () => {
+      if (video === master) syncTime();
+      if (!playing || master.hidden || active.length !== 2 || rawVideo.seeking) return;
+      if (Math.abs(rawVideo.currentTime-editVideo.currentTime) > .25) rawVideo.currentTime = editVideo.currentTime;
+    });
+    video.addEventListener('error', () => {if (playing && active.includes(video)) playbackError()});
+    video.addEventListener('ended', () => {
+      if (video !== master || master.hidden) return;
+      stop();
+      show(initial,50);
+    });
   });
-  videos.forEach(video => video.addEventListener('error', () => {if (playing) playbackError()}));
-  editVideo.addEventListener('ended', () => {if (!editVideo.hidden) {stop(); show(10,0)}});
-  motion.addEventListener('change', () => { if (motion.matches) {pause();stopCounter()} });
+  motion.addEventListener('change', () => { if (motion.matches) {pause();stopTimeline()} });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause() });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause() }).observe(hero);
