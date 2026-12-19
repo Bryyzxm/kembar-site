@@ -24,7 +24,15 @@ The hero compares `kembar-raw.mp4` (70.8 s, left) and `kembar-edit.mp4` (34 s, r
 The first view uses stills. Play starts both silent videos at normal speed, with the
 edit driving the clock. The same elapsed time can show different speech after cuts.
 Move the divider all the way to either side before pressing Play to watch that video
-alone, including the full raw take. Moving the divider returns to stills.
+alone, including the full raw take. During two-track playback, dragging the tear
+preserves the time and play/pause state. The edit still drives the strip and its
+preview, even when the raw side fills the screen. Moving the divider in single-track
+mode returns to stills. Reset restores the original split and highlight.
+
+Hover or scrub the strip to inspect a thumbnail and timecode. Keyboard users can
+focus either range, use the arrows or Home/End and dismiss the preview with Escape.
+Check that a vertical touch scroll leaves the comparison unchanged. With reduced
+motion enabled the opening and section transitions are skipped; Play still works.
 
 The background is a local WebP resize of the cloud layer referenced by `sky-tear.html`.
 Check rights for that illustration before publishing. The Cut example shows the

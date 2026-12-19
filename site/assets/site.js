@@ -81,6 +81,7 @@
       tab.setAttribute('aria-selected', i === n);
       panels[i].hidden = i !== n;
     });
+    tabs[n].parentElement.style.setProperty('--tab', n);
   }
   tabs.forEach((tab,i) => {
     panels[i].setAttribute('role','tabpanel');
@@ -145,6 +146,36 @@
   const editSide = one('.edited');
   const status = one('#play-status');
 
+  // Native ranges can seek on touch-down, even when the browser subsequently
+  // takes over vertical scrolling. Commit only a tap or a horizontal drag.
+  function onScrub(input, update) {
+    let touch;
+    function commit() {
+      const pending = touch?.pending;
+      touch = null;
+      if (pending === undefined) return;
+      input.value = pending;
+      update();
+    }
+    input.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' && event.isPrimary) {
+        touch = {x:event.clientX, y:event.clientY, value:input.value};
+      }
+    });
+    input.addEventListener('pointermove', event => {
+      if (!touch || !event.isPrimary) return;
+      const dx = Math.abs(event.clientX - touch.x);
+      if (dx > 6 && dx > Math.abs(event.clientY - touch.y)) commit();
+    });
+    input.addEventListener('pointerup', event => { if (event.isPrimary) commit() });
+    input.addEventListener('pointercancel', () => { touch = null });
+    input.addEventListener('input', () => {
+      if (!touch) return update();
+      touch.pending = input.value;
+      input.value = touch.value;
+    });
+  }
+
   // Frame names and original timecodes. The rail visits cuts in editorial order.
   const frames = [
     ['kembar-raw-1',25.5,text('False start','Salah ucap'),raw.alt],
@@ -159,6 +190,62 @@
     const tenths = Math.round(time * 10);
     return String(Math.floor(tenths / 600)).padStart(2,'0') + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4,'0');
   }
+  // Inspect the strip without seeking. Playback strips have 25 evenly spaced samples.
+  const preview = one('.preview');
+  const film = one('.film');
+  const samples = 25;
+  // CSS shows a subset of these cells on narrow rails, keeping both endpoints.
+  for (let i = 0; i < samples; i++) {
+    const cell = document.createElement('i');
+    cell.style.backgroundPositionX = i / (samples - 1) * 100 + '%';
+    film.append(cell);
+  }
+  let followTime = false;
+  let previewHover = false;
+  let previewTimer;
+  function cancelPreviewTimer() {
+    clearTimeout(previewTimer);
+    previewTimer = undefined;
+  }
+  function schedulePreviewHide() {
+    cancelPreviewTimer();
+    previewTimer = setTimeout(() => {
+      if (!previewHover && !followTime) hidePreview();
+    }, 240);
+  }
+  function peek(fraction, follow = false) {
+    cancelPreviewTimer();
+    followTime = follow;
+    const playback = transport.classList.contains('playback');
+    const count = playback ? samples : frames.length;
+    const index = Math.min(count - 1, Math.floor(fraction * count));
+    const time = playback ? fraction * rail.max : frames[index][1];
+    preview.style.setProperty('--cell', (playback ? fraction : (index + .5) / count) * 100 + '%');
+    preview.style.setProperty('--peek', index / (count - 1) * 100 + '%');
+    const caption = playback ? stamp(time) : frames[index][2] + ' · ' + stamp(time);
+    if (preview.textContent !== caption) preview.textContent = caption;
+    preview.hidden = false;
+  }
+  function peekPosition() { peek(rail.value / rail.max, rail.matches(':focus-visible') && !rail.matches(':active')) }
+  function hidePreview() { cancelPreviewTimer(); preview.hidden = true; followTime = false; previewHover = false }
+  rail.addEventListener('pointerdown', event => { if (event.pointerType !== 'touch') peekPosition() });
+  rail.addEventListener('pointermove', event => {
+    if (event.buttons || event.pointerType === 'touch') return;
+    const box = rail.getBoundingClientRect();
+    peek(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
+  });
+  rail.addEventListener('focus', () => { if (rail.matches(':focus-visible')) peekPosition() });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hidePreview() });
+  preview.addEventListener('pointerenter', () => { previewHover = true });
+  preview.addEventListener('pointerenter', cancelPreviewTimer);
+  preview.addEventListener('pointerleave', () => {
+    previewHover = false;
+    if (!followTime) schedulePreviewHide();
+  });
+  rail.parentElement.addEventListener('pointerleave', event => {
+    if (!event.buttons && !followTime && !previewHover) schedulePreviewHide();
+  });
+  ['blur', 'pointercancel'].forEach(type => rail.addEventListener(type, hidePreview));
   function shot(img, index) {
     const [name, ,label,description] = frames[index];
     const src = new URL(name + '.jpg',asset).href;
@@ -170,7 +257,7 @@
     rail.setAttribute('aria-valuetext', label + ', ' + stamp(time));
     clock.textContent = stamp(time);
     moment.textContent = label;
-    hero.style.setProperty('--pos', (index + .5) / frames.length * 100 + '%');
+    transport.style.setProperty('--pos', (index + .5) / frames.length * 100 + '%');
     shot(raw,index < 3 ? index : 0);
     shot(edited,Math.max(3,index));
     mistake.hidden = index === 2;
@@ -203,21 +290,24 @@
     rawSide.setAttribute('aria-hidden',onlyEdit);
     editSide.setAttribute('aria-hidden',onlyRaw);
     const label = onlyRaw ? text('Raw take','Rekaman asli') : onlyEdit ? text('Kembar edit','Edit Kembar') : text(`${value}% raw, ${100-value}% edited`,`${value}% rekaman, ${100-value}% hasil edit`);
-    split.setAttribute('aria-valuetext',label + ' · ' + frames[rail.value][2]);
-    hint.hidden = value !== 50;
+    const playback = transport.classList.contains('playback');
+    split.setAttribute('aria-valuetext', playback ? label : label + ' · ' + frames[rail.value][2]);
+    hint.hidden = value !== 50 || playback;
   }
   function show(index,value) {
     frame(index);
     position(value);
   }
-  const initial = +rail.value;
+  const initial = +rail.defaultValue;
   show(initial,50);
 
   let playing = false;
   let playRequest = 0;
+  let playhead;
   function setPlaying(state) {
     playing = state;
-    play.setAttribute('aria-label',state ? 'Pause video' : text('Play video','Putar video'));
+    if (!state) cancelAnimationFrame(playhead);
+    play.setAttribute('aria-label',state ? text('Pause video','Jeda video') : text('Play video','Putar video'));
     one('.play path').setAttribute('d',state ? 'M4 2h4v16H4zM12 2h4v16h-4z' : 'M4 2 18 10 4 18Z');
   }
   function pause() {
@@ -225,24 +315,35 @@
     playRequest++;
     setPlaying(false);
     videos.forEach(video => video.pause());
-    if (loading) {
-      rail.step = 1;
-      rail.setAttribute('aria-label',text('Edit highlights','Cuplikan hasil edit'));
-      show(+rail.value,+split.value);
-    }
+    if (loading) show(+rail.value,+split.value);
+    else syncTime();
   }
   function stop() {
+    hidePreview();
     pause();
     transport.classList.remove('playback','raw-only');
+    rail.removeAttribute('aria-describedby');
+    split.removeAttribute('aria-describedby');
     videos.forEach(video => {video.hidden = true});
     status.textContent = '';
     rail.max = frames.length - 1;
     rail.step = 1;
     rail.setAttribute('aria-label',text('Edit highlights','Cuplikan hasil edit'));
   }
-  split.addEventListener('input', () => {
+  one('.reset').addEventListener('click', () => {
     stop();
+    show(initial,50);
+  });
+  onScrub(split, () => {
+    hidePreview();
     const x = +split.value;
+    // A wipe between two running (or paused) tracks must not change their time.
+    if (!master.hidden && active.length === 2) {
+      position(x);
+      return;
+    }
+    if (playing || !master.hidden) stop();
+    status.textContent = '';
     const index = [91,84,77,70,63,56,46,36,26,16,0].findIndex(start => x >= start);
     show(index,x);
   });
@@ -267,15 +368,20 @@
     }
     return sources.get(video);
   }
+  function drawPlayhead() {
+    transport.style.setProperty('--pos', master.currentTime / rail.max * 100 + '%');
+    if (playing && !motion.matches) playhead = requestAnimationFrame(drawPlayhead);
+  }
   function syncTime() {
     if (master.hidden) return;
     const t = master.currentTime;
     clock.textContent = stamp(t);
     rail.value = t;
     rail.setAttribute('aria-valuetext',stamp(t));
-    hero.style.setProperty('--pos', t / rail.max * 100 + '%');
+    if (followTime) peekPosition();
+    if (!playing || motion.matches) drawPlayhead();
   }
-  rail.addEventListener('input', () => {
+  onScrub(rail, () => {
     const n = +rail.value;
     if (!master.hidden) {
       active.forEach(video => {video.currentTime = n});
@@ -286,7 +392,9 @@
       // Keep the split unless it would conceal the chosen frame.
       show(n, n < 3 ? Math.max(x,50) : Math.min(x,50));
     }
+    peekPosition();
   });
+  rail.addEventListener('pointerup', hidePreview);
   function playbackError() {
     stop();
     show(initial,50);
@@ -294,6 +402,7 @@
     status.textContent = text('Video unavailable. Use the slider to inspect stills.','Video tidak tersedia. Geser untuk melihat frame.');
   }
   play.addEventListener('click', async () => {
+    hidePreview();
     if (playing) { pause(); return }
     const request = ++playRequest;
     if (master.hidden || master.ended) {
@@ -303,7 +412,6 @@
       master = onlyRaw ? rawVideo : editVideo;
       active = onlyRaw || onlyEdit ? [master] : videos;
       const start = selected === initial || onlyRaw || onlyEdit ? 0 : frames[selected][1];
-      if (active.length === 2) position(50);
       transport.classList.toggle('raw-only',onlyRaw);
       hint.hidden = true;
       mistake.hidden = true;
@@ -317,9 +425,7 @@
         return;
       }
       if (request !== playRequest) return;
-      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Kembar edit','Edit Kembar');
-      rail.step = 'any';
-      rail.setAttribute('aria-label',text('Video time','Waktu video'));
+      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Edit · 34 s','Edit · 34 dtk');
       active.forEach(video => {video.currentTime = start});
     }
     status.textContent = '';
@@ -327,10 +433,19 @@
     try {
       await Promise.all(active.map(v => v.play()));
       if (request !== playRequest) return;
+      hidePreview();
+      rail.step = 'any';
       rail.max = master.duration;
+      rail.setAttribute('aria-label',text('Video time','Waktu video'));
+      if (active.length === 2) {
+        rail.setAttribute('aria-describedby','comparison-time');
+        split.setAttribute('aria-describedby','comparison-time');
+      }
       transport.classList.add('playback');
       active.forEach(video => {video.hidden = false});
+      position(+split.value);
       syncTime();
+      if (!motion.matches) drawPlayhead();
     } catch (error) {
       if (request === playRequest) playbackError();
     }
@@ -348,10 +463,36 @@
       show(initial,50);
     });
   });
-  motion.addEventListener('change', () => { if (motion.matches) {pause();stopTimeline()} });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() });
+  motion.addEventListener('change', () => {
+    if (motion.matches) { pause(); stopTimeline() }
+    else if (playing && !master.hidden) drawPlayhead();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) {pause(); stopTimeline()} });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause() }).observe(hero);
+    // Start the first tab's stagger when it actually enters view. Content stays
+    // readable even if the observer is unavailable or a deep link skips the hero.
+    if (!motion.matches) {
+      const entrances = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('entered');
+          entrances.unobserve(entry.target);
+        }
+      }, {rootMargin:'0px 0px -110px'});
+      all('#how, #faq, #waitlist').forEach(section => entrances.observe(section));
+    }
   }
   all('.hero .js-only').forEach(node => node.classList.remove('js-only'));
+  // Give control to the visitor immediately, even mid-entrance.
+  function finishIntro() { hero.classList.remove('opening') }
+  if (!motion.matches) {
+    hero.classList.add('opening');
+    hero.addEventListener('pointerdown', finishIntro, {once:true});
+    hero.addEventListener('focusin', finishIntro, {once:true});
+    motion.addEventListener('change', finishIntro, {once:true});
+    transport.addEventListener('animationend', event => {
+      if (event.target === transport && event.animationName === 'dock-in') finishIntro();
+    });
+  }
 })();

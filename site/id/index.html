@@ -29,8 +29,8 @@
 <link rel="alternate" hreflang="x-default" href="https://kembar.web.id/">
 <meta name="theme-color" content="#075077">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/styles.css?v=dab44bc4">
-<script src="../assets/site.js?v=86c70339" defer></script>
+<link rel="stylesheet" href="../assets/styles.css?v=e6c4de84">
+<script src="../assets/site.js?v=83465fca" defer></script>
 
 </head>
 <body>
@@ -75,10 +75,16 @@
     </div>
     <div class="transport js-only">
       <button class="play" type="button" aria-label="Putar video"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z"/></svg></button>
-      <div class="track"><div class="film"></div><input type="range" min="0" max="10" value="6" aria-label="Cuplikan hasil edit"></div>
+      <div class="track">
+        <div class="film"></div>
+        <span class="preview" aria-hidden="true" hidden></span>
+        <input type="range" min="0" max="10" value="6" aria-label="Cuplikan hasil edit">
+      </div>
       <span class="moment">Timeline</span>
       <span class="clock">00:16.0</span>
+      <button class="reset" type="button" aria-label="Atur ulang perbandingan" title="Atur ulang perbandingan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 1 7"/></svg></button>
     </div>
+    <p id="comparison-time" class="sr">Timeline dan preview mengikuti hasil edit sepanjang 34 detik, termasuk saat hanya rekaman asli yang terlihat.</p>
     <p role="status" id="play-status"></p>
   </section>
 
