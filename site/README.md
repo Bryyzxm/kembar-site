@@ -43,9 +43,10 @@ stays on the page. Avoid sending test addresses to the live list.
 
 The source files are `kembar-master-cf8b903a (2).mp4` (edit) and `2026-11-20 13-31-53.mp4`
 (raw). Both web copies run at 30 fps, H.264, with faststart and no audio. The edit is
-720×1280 and the raw copy is 540×960. `assets/site.js` lists the eleven still times.
+576×1024 and the raw copy is 450×800. The player loads the selected files as blobs
+on first play so seeking works even without byte ranges. `assets/site.js` lists the eleven still times.
 Use the same order for `kembar-highlights.jpg`. Sample 25 evenly spaced frames per
-video for the playback strips. Crop `720:450:0:132` from the edit for the three cards
+video for the playback strips. Scale the original edit to 720×1280 and crop `720:450:0:132` for the three cards
 at 6, 16 and 26 seconds, and for `kembar-timeline.mp4` from 13.9 to 18.1 seconds.
 
 Regenerate the share cards from `site/`:

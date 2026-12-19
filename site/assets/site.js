@@ -217,13 +217,19 @@
   let playRequest = 0;
   function setPlaying(state) {
     playing = state;
-    play.setAttribute('aria-label',state ? text('Pause video','Pause video') : text('Play video','Putar video'));
+    play.setAttribute('aria-label',state ? 'Pause video' : text('Play video','Putar video'));
     one('.play path').setAttribute('d',state ? 'M4 2h4v16H4zM12 2h4v16h-4z' : 'M4 2 18 10 4 18Z');
   }
   function pause() {
+    const loading = playing && master.hidden;
     playRequest++;
     setPlaying(false);
     videos.forEach(video => video.pause());
+    if (loading) {
+      rail.step = 1;
+      rail.setAttribute('aria-label',text('Edit highlights','Cuplikan hasil edit'));
+      show(+rail.value,+split.value);
+    }
   }
   function stop() {
     pause();
@@ -243,6 +249,24 @@
   const rawVideo = videos[0], editVideo = videos[1];
   let active = videos;
   let master = editVideo;
+  // Some CDN responses return the whole file even for a byte range. A local
+  // object URL keeps both tracks seekable in that case. Load only on Play.
+  const sources = new Map();
+  function prepare(video) {
+    if (!sources.has(video)) {
+      const load = fetch(video.src).then(response => {
+        if (!response.ok) throw new Error('Video unavailable');
+        return response.blob();
+      }).then(blob => {
+        video.src = URL.createObjectURL(blob);
+      }).catch(error => {
+        sources.delete(video);
+        throw error;
+      });
+      sources.set(video,load);
+    }
+    return sources.get(video);
+  }
   function syncTime() {
     if (master.hidden) return;
     const t = master.currentTime;
@@ -257,6 +281,7 @@
       active.forEach(video => {video.currentTime = n});
       syncTime();
     } else {
+      if (playing) pause();
       const x = +split.value;
       // Keep the split unless it would conceal the chosen frame.
       show(n, n < 3 ? Math.max(x,50) : Math.min(x,50));
@@ -280,9 +305,19 @@
       const start = selected === initial || onlyRaw || onlyEdit ? 0 : frames[selected][1];
       if (active.length === 2) position(50);
       transport.classList.toggle('raw-only',onlyRaw);
-      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Kembar edit','Edit Kembar');
       hint.hidden = true;
       mistake.hidden = true;
+      moment.textContent = text('Loading…','Memuat…');
+      status.textContent = '';
+      setPlaying(true);
+      try {
+        await Promise.all(active.map(prepare));
+      } catch {
+        if (request === playRequest) playbackError();
+        return;
+      }
+      if (request !== playRequest) return;
+      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Kembar edit','Edit Kembar');
       rail.step = 'any';
       rail.setAttribute('aria-label',text('Video time','Waktu video'));
       active.forEach(video => {video.currentTime = start});
