@@ -25,6 +25,10 @@ for (const page of pages) {
   const html = readFileSync(page.file, 'utf8')
   const start = html.indexOf('<!-- glass:start -->')
   const end = html.indexOf('<!-- glass:end -->')
+  if (start === -1 && end === -1) {
+    console.log(`No glass islands on ${page.file}; skipping`)
+    continue
+  }
   if (start === -1 || end === -1 || end < start) {
     throw new Error(`Glass markers are missing from ${page.file}`)
   }

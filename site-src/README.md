@@ -1,5 +1,8 @@
 # site-src
 
+Historical experiment. The comparison landing page uses native controls and no longer
+includes the glass markers. The script skips pages without markers.
+
 The two Liquid Glass islands on the landing page: the FAQ accordion and the early-access field
 and button. The deployed site has no build step, so the build output is committed under
 `site/assets/glass/` and the tags in both pages are rewritten by the build.

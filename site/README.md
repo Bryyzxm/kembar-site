@@ -3,7 +3,7 @@
 Static page for `kembar`, the hosted editor, two locales (English at `/`, Indonesian at `/id/`),
 with an early-access form. No build step, no framework, no server.
 
-Contract: `../_bmad-output/specs/spec-landing-page-waitlist/SPEC.md`.
+Contract: `../docs/SPEC.md`.
 Brand assets and rules: `../brand/README.md`.
 
 ## What the page says
@@ -18,72 +18,31 @@ The page sells one product, not a repository:
 - **No open-source copy.** There is no mention of a local install, a licence, a terminal or a
   coding agent. Those belong to the repository's README, not this page.
 
-The trust section answers the seven complaints the market research found (credits burned by a
-failed render, a watermark at export, a duration cap, a style forced with no off switch). It does so
-as four policy statements. Keeping those four true is a product decision, not a copy decision.
+## Interactive comparison
 
-## Files
+The hero compares two excerpts from the same project. `assets/site.js` also maps the
+comparison and highlights ranges to eleven stills; their timecodes refer to the raw or
+rendered source, not the montage. The initial comparison does not load video. Play
+starts two muted excerpts: `raw-excerpt.mp4` (7.60–20.30 s in the original take) and `hero.mp4`
+(the five highlights below). These show different moments in the same project:
+the unbroken false start and retake on the left, edited highlights on the right.
+The rail then seeks within the 12.7 s montage. Moving the paper edge returns to stills.
+The 53.5 s / 33.9 s labels describe the complete take and cut (`paper-edit.md`).
+`review.json` records approval of cut 1 and edit 3.
 
-```
-site/
-  index.html             English page
-  id/index.html          Indonesian page
-  assets/styles.css      shared styles
-  assets/hero.mp4        the product shot: 12.7 s of a real edit, 640x1138
-  assets/hero.jpg        the poster: the first frame of that video
-  assets/proof-before.jpg    8 frames of the raw take, 1240x276
-  assets/proof-before-sm.jpg same at 720 px wide
-  assets/proof-after.jpg     8 frames of the same take after the edit
-  assets/proof-after-sm.jpg  same at 720 px wide
-  assets/card-page.jpg       the captured page, with the line marked
-  assets/card-motion.jpg     a diagram card built for one sentence
-  assets/card-counter.jpg    a logo with a counter climbing to the number
-  assets/og.jpg              1200x630 share card (English page)
-  assets/og-id.jpg           the same card with the Indonesian tagline
-  assets/mark.svg        brand mark on the sky tile
-  assets/lockup-dark.svg header lockup (mark + wordmark)
-  assets/lockup-light.svg for light surfaces
-  assets/favicon.svg     browser tab
-  assets/glass/          the built glass islands (hashed; see below)
-  _headers               Cloudflare Pages cache and security headers
-```
+The background is a local WebP resize of the cloud layer referenced by `sky-tear.html`.
+Check rights for that illustration before publishing. The editorial examples are
+separate from that backdrop: the paper edit supplies the false start at 7.60 s and
+the gap from 10.36 to 12.36 s. Style illustrates three references with frames from
+one video and properties of the 50/50 profile in `style.json`. The approval choices
+only affect this demo. The Visuals counter runs once when selected, unless the
+visitor requests less motion. Without JS, both prints, all four feature sections,
+the still examples, FAQ and native form are available.
 
-Brand files are copies of `brand/`. Change the master, then copy.
-
-## The glass islands (FAQ and early-access form)
-
-The FAQ and the early-access field and button are
-[Liquid Glass](https://liquidglass.onemorethink.dev) components (MIT, drawn in WebGL2 on one
-shared canvas). They are built from `site-src/` and the result is committed under
-`site/assets/glass/`, so the deployed site keeps its no-build-step promise. `site-src/` is only
-needed when the mount code or the components change:
-
-```
-cd site-src
-npm install
-npm run build
-```
-
-`npm run build` runs Vite, then `scripts/write-tags.mjs`, which rewrites the tags between
-`<!-- glass:start -->` and `<!-- glass:end -->` in both pages. Do not edit those tags by hand: the
-asset names carry a hash because `/assets/*` is cached immutable.
-
-How it holds up:
-
-- The pages ship the native `<details>` FAQ and the plain email form. `site-src/src/glass.tsx`
-  waits until the FAQ or the band is 600 px from the viewport, then loads the React island and
-  replaces them; the native FAQ is hidden, the form keeps its element and submit handler and only
-  its field and button are swapped.
-- Without WebGL2 the components keep their frosted CSS look. Without JavaScript, or if the
-  island fails, the native controls stay exactly as they were.
-- The copied files in `site-src/src/components/liquid-glass/` are verbatim upstream: change them
-  only through props and class names, and pull updates from upstream instead of editing them.
-- The label above the field is visible text, not a visually hidden one, and the hidden `tag` field
-  is re-rendered by React with the value the UTM script had already put on it.
-
-Weights: the entry is 1.7 KB (1 KB gzip). The island is 412 KB (139 KB gzip) plus 67 KB of CSS
-(11 KB gzip), and it is requested only when the FAQ or the band comes near the viewport.
-
+The static pages no longer load the optional glass bundles in `assets/glass/`.
+No build is required. Check the English and Indonesian pages at desktop and phone
+widths, test both sliders with arrows and Home/End, and check that an invalid email
+stays on the page. Avoid sending test addresses to the live list.
 
 ## Where the images come from
 
@@ -92,8 +51,7 @@ Every proof frame is a frame from one real edit made by the editor:
 `/Users/bryyzxm/video_edit/edits/video-20261115-110838-2`
 
 The edit is a 50/50 split, 9:16, 34 seconds, rendered from `render-normalized.mp4`. The take it came
-from is `.source-cfr.mp4` in the same folder. Nothing on the page is a mockup, a stock frame or a
-generated screenshot, and the two strips are the same take before and after.
+from is `.source-cfr.mp4` in the same folder. The UI around the frames demonstrates editor states; the frames themselves are real.
 
 Regenerate with `ffmpeg` (the frame times are chosen for the card each one shows):
 
@@ -152,47 +110,6 @@ sips -Z 720 -s formatOptions 46 proof-after.jpg  --out proof-after-sm.jpg
 The loop above overwrites `src/01.jpg` every time as written; give each iteration its own filename
 (the shipped files were made with a counter).
 
-## The hero
-
-Dark ink, headline on the left, one real 9:16 edit on the right, four facts along the bottom.
-
-- The right column is a muted, looping `assets/hero.mp4` (12.7 s, 640x1138, 947 KB) with
-  `assets/hero.jpg` as its poster. The poster is the first frame of the video, so there is no jump
-  when playback starts.
-- The poster is still the largest paint and sets the mobile LCP. Keep it under 50 KB.
-- Autoplay is muted and looping, which WCAG 2.2.2 allows only with a pause control, so there is one:
-  a 38 px button over the bottom-right corner that swaps between pause and play icons and updates its
-  accessible label. Under `prefers-reduced-motion: reduce` the video never starts and the button
-  reads Play.
-- The player also pauses itself when the hero scrolls out of view and resumes when it comes back,
-  unless the visitor paused it themselves.
-- No audio track ships, so nothing plays sound without a gesture.
-- The four facts carry the wedge rather than a licence: the real page, one word per caption, your
-  approval, and a switch on every automatic choice.
-- Below 860 px the shot sits under the copy at 300 px. Below 560 px it hides, and so does the facts
-  rail: both repeat what the proof strips and the sections say, and on a phone they pushed the strips
-  past the first screen. Measured at 375 × 812: the take strip starts at 540 px and the edit strip at
-  623 px, both above the fold. The player checks `offsetParent` before it calls `play()`, so a hidden
-  hero does not download the video on a phone.
-- The hero has no background photograph. The old one was a blurred frame behind a dark scrim; with a
-  real frame in the layout it only competed with the proof.
-
-## Palette
-
-| Token | Hex | Use |
-|---|---|---|
-| `--ink` | `#071A24` | Page background |
-| `--ink-2` | `#0C2431` | Cards and panels |
-| `--paper` | `#FCFFFF` | Text |
-| `--muted` | `#93AEB9` | Secondary text, 7.6:1 on ink |
-| `--sky` | `#0593C6` | Eyebrows, links, focus, the emphasised word |
-| `--pink` | `#D83995` | The edit chip only |
-| `--pink-ink` | `#150008` | Text on pink, 5.2:1 |
-| `--media` | `#04121A` | Letterbox behind the frames |
-
-Contrast on `--ink`: sky 5.16:1, pink 4.51:1, muted 7.6:1. Pink sits at the limit, so it carries
-no small text, only the chip, whose text uses `--pink-ink`.
-
 ## Deploy
 
 The page is a Cloudflare **Worker** named `kembar`, connected to `Bryyzxm/kembar-site`, serving
@@ -210,8 +127,7 @@ Still open:
 The form posts to `https://buttondown.com/api/emails/embed-subscribe/bryyzxm` in both pages, with
 `data-connect` set to the same username. Replace both if the account changes. Never point it at
 `buttondown.email`: Indonesian ISP DNS resolves that domain to the Kominfo block page, so the form
-fails silently for local visitors. Until it is set the form refuses to submit and says so, on
-purpose: a list that silently loses signups is worse than one that is visibly off.
+fails silently for local visitors. Keep the native POST target configured in both pages.
 
 **UTM tags.** Every signup is tagged. The hidden `tag` field is filled from `?utm_source=` on load,
 so `kembar.web.id/?utm_source=tiktok` lands as `utm:tiktok` in Buttondown. Without a UTM the tag
@@ -226,14 +142,3 @@ Canonical, `hreflang`, `og:url`, `og:image`, `sitemap.xml` and `robots.txt` all 
 visitor has never chosen a language, it sends them to `/id/`. `/id/` never redirects, so it stays
 linkable and indexable, and the `English` / `Bahasa Indonesia` links write a `kembar_lang` cookie
 that stops the redirect from overriding a deliberate choice.
-
-## Measured
-
-Not re-measured since the page was rewritten on 2026-11-15. The version before it, on the same
-Worker and `_headers`, measured Lighthouse 12 against the live site at 97/100/100/100 on mobile
-English, 99/100/100/100 on mobile Indonesian and 100s on desktop, with mobile LCP 2.6 s and 1.8 s.
-Re-run against the live domain before announcing.
-
-Weights now: poster 44 KB and the two strips at 20 KB each above the fold, CSS and SVG 13 KB, the
-947 KB video streaming behind the poster, and 124 KB of cards deferred below it. The video is the
-one addition that could move a performance score, so measure once with it playing and once paused.
