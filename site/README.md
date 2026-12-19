@@ -49,32 +49,21 @@ Use the same order for `kembar-highlights.jpg`. Sample 25 evenly spaced frames p
 video for the playback strips. Scale the original edit to 720×1280 and crop `720:450:0:132` for the three cards
 at 6, 16 and 26 seconds, and for `kembar-timeline.mp4` from 13.9 to 18.1 seconds.
 
-Regenerate the share cards from `site/`:
+Regenerate the share cards from the repository root:
 
 ```
-# share cards: the brand card, not a frame from the edit (a busy frame reads as
-# noise at WhatsApp's square thumbnail). Content stays inside the centre 630px
-# square, because WhatsApp crops the 1200x630 image to that square.
-magick -background none assets/lockup-light.svg -resize 560x /tmp/lockup560.png
-python3 - <<'PY'
-from PIL import Image, ImageDraw, ImageFont
-BG, INK = (247, 245, 240), (7, 26, 36)
-lockup = Image.open('/tmp/lockup560.png').convert('RGBA')
-font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 32, index=0)
-def card(tagline, out):
-    img = Image.new('RGB', (1200, 630), BG)
-    lw, lh = lockup.size
-    x, y = (1200 - lw) // 2, 240
-    img.paste(lockup, (x, y), lockup)
-    d = ImageDraw.Draw(img)
-    bb = d.textbbox((0, 0), tagline, font=font)
-    d.text(((1200 - (bb[2] - bb[0])) / 2 - bb[0], y + lh + 50), tagline, font=font, fill=INK)
-    img.save(out, quality=92, optimize=True)
-card('The edit that looks like you.', 'assets/og.jpg')
-card('Edit yang kelihatan kamu yang bikin.', 'assets/og-id.jpg')
-PY
-
+python3 scripts/make-share-cards.py
 ```
+
+The cards are brand cards, not frames from the edit (a busy frame reads as noise at WhatsApp's
+square thumbnail). Everything that has to survive the centre 630px square crop sits inside it; the
+twin-frame outlines on the sides get cropped harmlessly. `scripts/make-share-cards.py` renders an
+HTML card with headless Chrome at 2x and downsizes it to 1200×630 JPEG. It needs Chrome and Pillow,
+and writes `site/assets/og-card.jpg` (EN) and `site/assets/og-card-id.jpg` (ID).
+
+If an already-shared card changes, give the new file a new name and update `og:image` and
+`twitter:image` in both pages: social platforms cache by URL and keep showing the old image when
+the filename stays the same.
 
 ## Deploy
 
