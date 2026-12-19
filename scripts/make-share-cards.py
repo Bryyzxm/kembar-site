@@ -122,6 +122,8 @@ def main() -> int:
             image = image.resize((1200, 630), Image.LANCZOS)
             target = out / name
             image.save(target, "JPEG", quality=92, optimize=True)
+            # Older page previews can still request og.jpg or og-id.jpg.
+            shutil.copyfile(target, out / name.replace("og-card", "og"))
             print(f"wrote {target.relative_to(ROOT)} ({target.stat().st_size} bytes)")
     return 0
 
