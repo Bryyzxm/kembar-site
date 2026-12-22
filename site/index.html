@@ -30,6 +30,42 @@
 <meta name="theme-color" content="#075077">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/styles.css?v=78f88b4a">
+<script>
+  // Agent/testing loads are excluded from Cloudflare Web Analytics. Real visitors keep the beacon.
+  (() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      const flagged = /(?:^|;\s*)kembar_test=1(?:;|$)/.test(document.cookie);
+      if (params.has('kembar_test')) {
+        document.cookie = 'kembar_test=1; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+      }
+      const test = params.has('kembar_test') || flagged || navigator.webdriver ||
+        /HeadlessChrome|Electron|Playwright|Puppeteer|opencode|BrowserClaw|BrowserOS/i.test(navigator.userAgent);
+      if (!test) return;
+      const blocked = value => /cloudflareinsights\.com|\/cdn-cgi\/rum/i.test(String(value && value.url || value));
+      const beacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+      if (beacon) navigator.sendBeacon = (url, data) => blocked(url) ? false : beacon(url, data);
+      const open = XMLHttpRequest.prototype.open;
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        this.__kembarBlocked = blocked(url);
+        return open.call(this, method, url, ...rest);
+      };
+      XMLHttpRequest.prototype.send = function(...args) {
+        if (this.__kembarBlocked) return;
+        return send.apply(this, args);
+      };
+      const fetch = window.fetch;
+      if (fetch) window.fetch = function(input, init) {
+        return blocked(input) ? Promise.resolve(new Response(null, {status: 204})) : fetch.call(this, input, init);
+      };
+      const remove = () => document.querySelectorAll('script[src*="cloudflareinsights.com"]').forEach(script => script.remove());
+      new MutationObserver(remove).observe(document.documentElement, {childList: true, subtree: true});
+      remove();
+      addEventListener('DOMContentLoaded', remove);
+    } catch (e) {}
+  })();
+</script>
 <script src="assets/site.js?v=e0213621" defer></script>
 <script src="assets/analytics.js?v=7f2627ef" defer data-measurement="off"></script>
 <script>

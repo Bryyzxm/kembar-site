@@ -11,7 +11,7 @@ framework, no server.
 | `docs/SPEC.md` | The contract the page is built against. A copy of the working document. |
 | `deploy/` | How it gets published, including the is-a.dev record. |
 
-Read `site/README.md` before editing the page, and `brand/README.md` before changing a colour or the
-mark.
+Read `AGENTS.md` before testing anything on the live domain, `site/README.md` before editing the
+page, and `brand/README.md` before changing a colour or the mark.
 
 The page has no build step. See `site/README.md` for media provenance and local checks.

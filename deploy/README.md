@@ -32,7 +32,19 @@ as two.
 ## 4. Prove the WhatsApp button
 
 Open the live domain, click the WhatsApp button, and confirm the group opens in the same tab
-(or directly in the WhatsApp app on a phone).
+(or directly in the WhatsApp app on a phone). For an agent/browser test use
+`https://kembar.web.id/?kembar_test=1` or `https://kembar.bryyzxm.workers.dev/` so Cloudflare Web
+Analytics does not record a fake visit; see `../AGENTS.md`.
+
+## Testing without polluting analytics
+
+- Use local (`http://127.0.0.1:8765`) or `https://kembar.bryyzxm.workers.dev/` for agent tests.
+- On the production domain, `?kembar_test=1` sets a persistent `kembar_test=1` cookie in the agent
+  browser and the page guard blocks Cloudflare's `cloudflareinsights.com` RUM beacon (including
+  after later plain-URL loads in that browser profile). `navigator.webdriver`, HeadlessChrome,
+  Electron, Playwright, Puppeteer, OpenCode, BrowserClaw and BrowserOS user agents are blocked
+  without the cookie.
+- Real visitors have no marker and still load the automatic Cloudflare beacon.
 
 ## Notes
 
