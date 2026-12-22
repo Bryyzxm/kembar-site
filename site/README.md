@@ -1,7 +1,7 @@
 # kembar landing page
 
 Static page for `kembar`, the hosted editor, two locales (English at `/`, Indonesian at `/id/`),
-with an early-access form. No build step, no framework, no server.
+with an early-access WhatsApp group link. No build step, no framework, no server.
 
 Contract: `../docs/SPEC.md`.
 Brand assets and rules: `../brand/README.md`.
@@ -43,12 +43,12 @@ repeated phrase around 25.29 s and the pause from 26.03 to 27.07 s. Style illust
 three references with frames from one video. The approval choices only affect this
 demo. The Visuals timeline runs once when selected, unless the
 visitor requests less motion. Without JS, both prints, all four feature sections,
-the still examples, FAQ and native form are available.
+the still examples, FAQ and the WhatsApp group link are available.
 
 The static pages no longer load the optional glass bundles in `assets/glass/`.
 No build is required. Check the English and Indonesian pages at desktop and phone
-widths, test both sliders with arrows and Home/End, and check that an invalid email
-stays on the page. Avoid sending test addresses to the live list.
+widths, test both sliders with arrows and Home/End, and confirm the WhatsApp link opens
+`https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3` in the same tab.
 
 ## Where the images come from
 
@@ -87,17 +87,14 @@ Still open:
 - **`http://` does not redirect to `https://`.** Turn on Always Use HTTPS in SSL/TLS, Edge Certificates.
 - **`www.kembar.web.id` does not resolve.** Add it as a second custom domain on the Worker, then a
   301 redirect rule from `www` to the apex.
-- **The early-access list is wired but unproven.** Submit an address on the live page and confirm the
-  Buttondown email arrives.
+- **The WhatsApp group link is not clicked on the live page yet.** Open the page, tap the button, and
+  confirm the group opens.
 
-The form posts to `https://buttondown.com/api/emails/embed-subscribe/bryyzxm` in both pages, with
-`data-connect` set to the same username. Replace both if the account changes. Never point it at
-`buttondown.email`: Indonesian ISP DNS resolves that domain to the Kominfo block page, so the form
-fails silently for local visitors. Keep the native POST target configured in both pages.
-
-**UTM tags.** Every signup is tagged. The hidden `tag` field is filled from `?utm_source=` on load,
-so `kembar.web.id/?utm_source=tiktok` lands as `utm:tiktok` in Buttondown. Without a UTM the tag
-falls back to the referrer host, then `direct`.
+Both pages link to `https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3` with no `target="_blank"`, so
+the phone opens the WhatsApp app directly when it is installed and a desktop browser offers WhatsApp
+Desktop or WhatsApp Web. Change the invite link in both pages if the group changes. When optional
+measurement is enabled on a build, a click on `.join-whatsapp` is sent to the relay as the `submit`
+event, with the UTM or referrer channel. Never collect email addresses on the page anymore.
 
 Canonical, `hreflang`, `og:url`, `og:image`, `sitemap.xml` and `robots.txt` all use
 `https://kembar.web.id`.

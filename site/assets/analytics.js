@@ -3,9 +3,7 @@
   if (document.currentScript.dataset.measurement !== 'on') return;
   const label = document.querySelector('#measurement');
   const box = label.querySelector('input');
-  const form = document.querySelector('.waitlist');
-  const tag = form.elements.tag;
-  const original = tag.value;
+  const join = document.querySelector('.join-whatsapp');
   const key = 'kembar.measurement.v1';
   let pending, current;
   const retry = document.createElement('button');
@@ -51,10 +49,9 @@
         pending = null;
         refresh();
       }
-    } catch { /* Retry on next load/reconnect. Native submission always continues. */ }
+    } catch { /* Retry on next load/reconnect. The link always opens. */ }
   }
   function refresh() {
-    tag.value = original;
     box.checked = false;
     try {
       const state = pending || read();
@@ -87,15 +84,13 @@
       refresh();
     } catch { box.checked = false; label.hidden = true; }
   });
-  form.addEventListener('submit', () => {
-    tag.value = original;
+  // A click on the WhatsApp group link is the signup ('submit' in the relay contract).
+  join.addEventListener('click', () => {
     try {
       const state = read();
       if (!box.checked || !state || state.revoked) return;
-      const journey = id();
-      tag.value = `k1-${state.channel}-${journey}`;
-      send('submit', state, journey);
-    } catch { /* Keep the existing campaign tag. */ }
+      send('submit', state, id());
+    } catch { /* The link always opens. */ }
   });
   window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh(); });
   window.addEventListener('online', refresh);

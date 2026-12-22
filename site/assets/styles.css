@@ -193,13 +193,24 @@ details[open] summary::after { content: '−' }
 #waitlist > div { flex: 1; min-width: 0 }
 #waitlist h2 { max-width: 12ch }
 #waitlist h2 + p { max-width: 39ch; margin-top: 20px; font-size: 18px }
-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px }
-label { grid-column: 1/-1; font-weight: 550; margin-bottom: 6px }
-input[type=email] { border: 1px solid #d6e5eb; background: white; color: var(--ink); padding: 0 14px; min-width: 0; min-height: 54px }
-form .cta { background: var(--ink); color: white }
-form .cta:hover { background: #005471 }
-#status-band:not(:empty), small { display: block; margin-top: 12px }
-#status-band:not(:empty) { background: white; color: var(--ink); padding: 10px }
+.join-whatsapp {
+  display: inline-flex; align-items: center; gap: 14px; width: min(100%, 430px);
+  min-height: 76px; padding: 12px 18px 12px 14px;
+  color: #04231a; background: #25d366; font-weight: 650; line-height: 1.25;
+  border-radius: 6px; box-shadow: 0 0 0 1px #ffffff4d inset, 0 14px 32px #001a2e66;
+  transition: background-color .16s, translate .2s var(--motion-ease), box-shadow .16s;
+}
+.join-whatsapp:hover { background: #42e17f; translate: 0 -2px; box-shadow: 0 0 0 1px #ffffff66 inset, 0 18px 36px #001a2e80 }
+.join-whatsapp:active { translate: 0 0 }
+.join-whatsapp:focus-visible { outline-color: #25d366 }
+.join-whatsapp > span { display: grid; gap: 2px; flex: 1; min-width: 0; font-size: 18px }
+.join-whatsapp > span > span { font-size: 14px; font-weight: 500; opacity: .8 }
+.wa-mark { flex: none; width: 32px; height: 32px; fill: currentColor; stroke: none }
+.wa-arrow { flex: none; width: 24px; height: 24px; stroke-width: 2.2; transition: translate .2s var(--motion-ease) }
+.join-whatsapp:hover .wa-arrow { translate: 4px 0 }
+#measurement { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; max-width: 48ch; font-size: 13px; font-weight: 450; line-height: 1.4; opacity: .9 }
+#measurement input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: #25d366 }
+small { display: block; margin-top: 12px; max-width: 48ch }
 footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; padding: 22px var(--pad); font-size: 14px }
 footer span { margin-right: auto }
 footer a { display: inline-flex; align-items: center; min-height: 44px }
@@ -264,7 +275,7 @@ footer span a { text-decoration: underline }
   time { font-size: 12px }
   .bar span, dt { font-size: 13px }
   .refs div { padding: 6px; height: 105px }
-  form { grid-template-columns: 1fr }
+  .join-whatsapp { width: 100%; min-height: 72px; padding: 12px 14px }
   footer { column-gap: 16px }
   footer span { order: 2; width: 100% }
 }

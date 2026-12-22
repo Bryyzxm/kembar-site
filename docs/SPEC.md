@@ -12,7 +12,7 @@ sources:
 
 ## Why
 
-**A product page for a product that now exists as one.** kembar started as a folder a few people could install. The page has to sell the hosted editor to solo talking-head creators instead: one long take in, the retakes gone, one word per caption, and the real page on screen at the word that names it. The market research of 2026-11-11 found that style learning is already table stakes and that the verified gap is the bundle, the fidelity and the control. So the page leads with those, and it collects early-access addresses for a hosted product that is still opening in small groups.
+**A product page for a product that now exists as one.** kembar started as a folder a few people could install. The page has to sell the hosted editor to solo talking-head creators instead: one long take in, the retakes gone, one word per caption, and the real page on screen at the word that names it. The market research of 2026-11-11 found that style learning is already table stakes and that the verified gap is the bundle, the fidelity and the control. So the page leads with those, and it invites early-access visitors into the kembar WhatsApp group for a hosted product that is still opening in small groups.
 
 ## Capabilities
 
@@ -23,8 +23,8 @@ sources:
   - **intent:** A visitor sees real output before reading any claim.
   - **success:** A real frame sits in the hero, and the same take before and after the edit sits above the fold on desktop and at 375px wide.
 - **CAP-3**
-  - **intent:** A visitor can join the early-access list with an email and knows immediately that it worked.
-  - **success:** A submitted address appears in the list within a minute; a malformed address is rejected inline without a page reload.
+  - **intent:** A visitor can join the early-access WhatsApp group on their phone or computer and knows what the button does.
+  - **success:** The WhatsApp button opens `https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3` in the same tab, opening the WhatsApp app on phones where it is installed; no email is collected.
 - **CAP-4**
   - **intent:** A visitor understands what one finished edit contains without leaving the page.
   - **success:** Three cards, each backed by one real frame from the same edit: the captured page, the card, and the counter.
@@ -35,8 +35,8 @@ sources:
   - **intent:** The page is usable on a phone.
   - **success:** No horizontal scroll at 375px; the join control is reachable within one scroll; Lighthouse mobile performance >= 90.
 - **CAP-7**
-  - **intent:** The owner can count signups and their source.
-  - **success:** Signup count readable in one place; every row carries its UTM or referrer.
+  - **intent:** The owner can count joins and their source.
+  - **success:** Join clicks readable in one place when optional measurement is enabled; every row carries its UTM or referrer.
 
 ## Constraints
 
@@ -45,7 +45,7 @@ sources:
 - Copy describes a hosted product. It does not mention a local install, a licence, a terminal, a coding agent or a repository.
 - No price and no checkout are shown, because neither is settled. The page must not imply a paid plan that does not exist.
 - The control section makes four policy statements: no watermark, no duration cap, a switch on every automatic choice, and a failed render costs nothing. Shipping them is a product decision, and any of them must be pulled from the copy if it stops being true.
-- Static hosting only, with no server to operate; the form posts to a third-party endpoint and no API key ships in the page.
+- Static hosting only, with no server to operate; the join button links to the WhatsApp group and no API key ships in the page.
 - Two locales, English and Indonesian, are separate static pages at their own paths, both indexable, chosen from the browser's language with no server, no geo lookup and no redirect loop.
 
 ## Non-goals
@@ -58,12 +58,12 @@ sources:
 
 ## Success signal
 
-Within two weeks of a demo going public, the page turns at least 5% of its visitors into early-access addresses, and every address is attributable to a source without manual cleanup.
+Within two weeks of a demo going public, the page turns at least 5% of its visitors into WhatsApp group joins, and every recorded click is attributable to a source without manual cleanup.
 
 ## Assumptions
 
 - Audience is solo talking-head creators who already pay for editing, not teams and not established editors.
-- Buttondown is the list provider. The form swaps by editing one attribute, so a change costs one line.
+- The WhatsApp group invite link is the list destination. Changing the group means updating the link on both pages.
 
 ## Open Questions
 

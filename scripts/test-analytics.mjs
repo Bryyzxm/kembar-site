@@ -1,4 +1,4 @@
-// No browser, outbound connections, or live form submissions.
+// No browser, outbound connections, or live signup clicks.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -10,8 +10,7 @@ function page(measurement = 'on', blocked = false, config = {}) {
   const handlers = {};
   const events = {addEventListener: (name, fn) => { handlers[name] = fn; }};
   const box = {...events};
-  const tag = {value: 'site-utm:CANARY'};
-  const form = {...events, elements: {tag}};
+  const join = {...events};
   const label = {hidden: true, querySelector: () => box, after() {}};
   const retry = {...events};
   runInNewContext(code, {
@@ -19,7 +18,7 @@ function page(measurement = 'on', blocked = false, config = {}) {
     document: {
       documentElement: {lang: 'en'}, createElement: () => retry,
       currentScript: {dataset: {measurement}},
-      querySelector: s => s === '#measurement' ? label : form,
+      querySelector: s => s === '#measurement' ? label : s === '.join-whatsapp' ? join : null,
       referrer: config.referrer ?? 'https://CANARY.invalid/?token=CANARY'
     },
     location: {hostname:'site.invalid', search: config.search ?? '?utm_source=tiktok&email=CANARY'},
@@ -38,40 +37,42 @@ function page(measurement = 'on', blocked = false, config = {}) {
       return Promise.resolve({ok: !config.offline});
     }
   });
-  return {box, handlers, label, tag, retry};
+  return {box, handlers, join, label, retry};
 }
+const whatsapp = 'https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3';
 for (const locale of ['', 'id/']) {
   const html = readFileSync(new URL(`../site/${locale}index.html`, import.meta.url), 'utf8');
-  assert.match(html, /method="post" action="https:\/\/buttondown.com\/api\/emails\/embed-subscribe\/bryyzxm"/);
+  assert.ok(html.includes(`class="join-whatsapp" href="${whatsapp}"`));
+  assert.ok(!html.includes('buttondown'));
+  assert.doesNotMatch(html, /<form\b/);
+  assert.doesNotMatch(html, /class="join-whatsapp"[^>]*target="_blank"/);
   assert.match(html, /data-measurement="off"/);
   assert.match(html, /id="measurement"><input type="checkbox" autocomplete="off">/);
 }
 assert.ok(page('off').label.hidden);
 assert.ok(page('on', true).label.hidden);
 const first = page();
-first.handlers.submit();
+first.handlers.click();
 assert.equal(requests.length, 0);
-assert.equal(first.tag.value, 'site-utm:CANARY');
 first.box.checked = true;
 first.handlers.change();
 const next = page();
 assert.ok(next.box.checked);
 next.handlers.online();
-next.handlers.submit();
-assert.match(next.tag.value, /^k1-tiktok-[a-f0-9]{32}$/);
+next.handlers.click();
+assert.match(requests.at(-1).journey, /^[a-f0-9]{32}$/);
 assert.equal(new Set(requests.map(r => r.visitor)).size, 1);
 assert.deepEqual(requests.map(r => r.event), ['visit', 'visit', 'visit', 'submit']);
-assert.ok(next.tag.value.endsWith(requests.at(-1).journey));
+assert.equal(requests.at(-1).channel, 'tiktok');
 next.box.checked = false;
 next.handlers.change();
-first.handlers.submit();
+first.handlers.click();
 assert.equal(requests.at(-1).event, 'revoke');
-assert.equal(first.tag.value, 'site-utm:CANARY');
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(storage.size, 0);
 assert.equal(page().box.checked, false);
 
-// Exercise the optional gateway using the exact payloads from the submit handler.
+// Exercise the optional gateway using the exact payloads from the click handler.
 import gateway from './measurement-worker.mjs';
 const origin = 'https://site.invalid';
 const env = {KEMBAR_ANALYTICS:'1', LANDING_ORIGIN:origin, EDITOR_ORIGIN:'https://editor.invalid',
@@ -122,8 +123,8 @@ for (const [prior, expected] of [['youtu.be','youtube'],['t.co','x'],['www.twitt
   assert.equal(requests.at(-1).event, 'revoke');
   assert.equal(a.retry.hidden, false);
   assert.ok(!a.box.checked && a.box.disabled);
-  a.handlers.submit();
-  assert.equal(a.tag.value, 'site-utm:CANARY');
+  a.handlers.click();
+  assert.equal(requests.at(-1).event, 'revoke');
   config.offline = false;
   a.handlers.online();
   await new Promise(resolve => setImmediate(resolve));

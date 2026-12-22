@@ -6,39 +6,16 @@
   const all = selector => [...document.querySelectorAll(selector)];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Keep the native POST and the original campaign through a language switch.
-  const form = one('.waitlist');
-  const email = form.elements.email;
-  const message = one('#status-band');
-  const source = new URLSearchParams(location.search).get('utm_source');
+  // Remember the outside referrer so a language switch keeps the original source.
   const refer = document.referrer && new URL(document.referrer);
-  let host = refer && refer.host !== location.host ? refer.host : '';
   try {
-    if (refer && refer.host === location.host) host = sessionStorage.getItem('kembar_ref') || '';
-    sessionStorage.setItem('kembar_ref',host);
-  } catch { /* The native form also works with storage blocked. */ }
-  const attribution = source ? 'utm:' + source : host ? 'ref:' + host : '';
-  if (attribution) form.elements.tag.value = (form.elements.tag.value + '-' + attribution).slice(0, 100);
+    if (!refer || refer.host !== location.host) sessionStorage.setItem('kembar_ref', refer ? refer.host : '');
+  } catch { /* Storage can be blocked; the page still works. */ }
   all('a[hreflang]').forEach(link => {
     link.search = location.search;
     link.addEventListener('click', () => {
       document.cookie = `kembar_lang=${link.hreflang};path=/;max-age=31536000;samesite=lax`;
     });
-  });
-  email.addEventListener('invalid', event => {
-    event.preventDefault();
-    message.textContent = email.value ? text('Check your email address, for example you@example.com.', 'Cek alamat email kamu. Contoh: kamu@example.com.') : text('Enter your email address.', 'Masukkan alamat email kamu.');
-    email.setAttribute('aria-invalid','true');
-    email.focus();
-  });
-  function clearMessage() {
-    email.removeAttribute('aria-invalid');
-    message.textContent = '';
-  }
-  email.addEventListener('input', clearMessage);
-  window.addEventListener('pageshow', clearMessage);
-  form.addEventListener('submit', () => {
-    message.textContent = text('Opening the confirmation page…','Membuka halaman konfirmasi…');
   });
 
   const menu = one('.mobile-nav');

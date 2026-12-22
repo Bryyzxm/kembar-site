@@ -29,15 +29,15 @@ A Redirect Rule: when the host is `www.kembar.web.id`, redirect 301 to `https://
 keeping the path and query. Without it both hosts serve the same page and search engines treat them
 as two.
 
-## 4. Prove the waitlist
+## 4. Prove the WhatsApp button
 
-Submit your own address on the live domain and confirm the Buttondown email arrives. Until that
-happens the form is wired but unproven.
+Open the live domain, click the WhatsApp button, and confirm the group opens in the same tab
+(or directly in the WhatsApp app on a phone).
 
 ## Notes
 
-- The form posts to `buttondown.com`. Never `buttondown.email`: Indonesian ISP DNS resolves that
-  domain to the Kominfo block page, so the form would fail silently for local visitors.
+- The join button links to `https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3`. Update both pages if the
+  group invite link changes.
 - `is-a.dev` was ruled out. Their pull request template requires a non-commercial site.
 - Static assets read `_headers` from `site/`, and will read `_redirects` the same way if the site
   ever needs one.
