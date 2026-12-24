@@ -3,7 +3,7 @@
   if (document.currentScript.dataset.measurement !== 'on') return;
   const label = document.querySelector('#measurement');
   const box = label.querySelector('input');
-  const join = document.querySelector('.join-whatsapp');
+  const joins = [...document.querySelectorAll('.join-whatsapp')];
   const key = 'kembar.measurement.v1';
   let pending, current;
   const retry = document.createElement('button');
@@ -84,14 +84,14 @@
       refresh();
     } catch { box.checked = false; label.hidden = true; }
   });
-  // A click on the WhatsApp group link is the signup ('submit' in the relay contract).
-  join.addEventListener('click', () => {
+  // A click on any WhatsApp group link is the signup ('submit' in the relay contract).
+  joins.forEach(join => join.addEventListener('click', () => {
     try {
       const state = read();
       if (!box.checked || !state || state.revoked) return;
       send('submit', state, id());
     } catch { /* The link always opens. */ }
-  });
+  }));
   window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh(); });
   window.addEventListener('online', refresh);
   window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });

@@ -208,6 +208,12 @@ details[open] summary::after { content: '−' }
 .wa-mark { flex: none; width: 32px; height: 32px; fill: currentColor; stroke: none }
 .wa-arrow { flex: none; width: 24px; height: 24px; stroke-width: 2.2; transition: translate .2s var(--motion-ease) }
 .join-whatsapp:hover .wa-arrow { translate: 4px 0 }
+.wa-compact { width: auto; min-height: 46px; padding: 0 14px 0 12px; gap: 9px; font-size: 15px; white-space: nowrap; box-shadow: 0 8px 22px #001a2e59 }
+.wa-compact > span { display: block; font-size: 15px }
+.wa-compact .wa-mark { width: 22px; height: 22px }
+.wa-compact .wa-arrow { width: 18px; height: 18px }
+.hero-join { pointer-events: auto; margin: clamp(10px,1.7svh,18px) auto 0; text-shadow: none }
+@media (min-width: 681px) and (max-width: 1439px) { .hero-join { display: none } }
 #measurement { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; max-width: 48ch; font-size: 13px; font-weight: 450; line-height: 1.4; opacity: .9 }
 #measurement input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: #25d366 }
 small { display: block; margin-top: 12px; max-width: 48ch }
@@ -249,6 +255,9 @@ footer span a { text-decoration: underline }
   .lang { gap: 4px; font-size: 13px }
   .lang svg { width: 16px }
   nav .cta { min-height: 44px; padding: 0 12px }
+  nav .wa-compact, nav .wa-compact > span { font-size: 14px }
+  .hero-join { width: min(100% - 32px, 340px); min-height: 52px; justify-content: center; font-size: 16px }
+  .hero-join > span { font-size: 16px }
   .hero header { margin-top: clamp(12px,3svh,34px) }
   h1 { font-size: clamp(40px,min(12.5vw,7svh),70px) }
   h1 em { display: block }
@@ -275,7 +284,7 @@ footer span a { text-decoration: underline }
   time { font-size: 12px }
   .bar span, dt { font-size: 13px }
   .refs div { padding: 6px; height: 105px }
-  .join-whatsapp { width: 100%; min-height: 72px; padding: 12px 14px }
+  #waitlist .join-whatsapp { width: 100%; min-height: 72px; padding: 12px 14px }
   footer { column-gap: 16px }
   footer span { order: 2; width: 100% }
 }
@@ -318,7 +327,7 @@ footer span a { text-decoration: underline }
     background: linear-gradient(#002541cc, #00375a99 35%, transparent 68%, #00244266),
       var(--clouds) center / cover;
     --mid: 50%;
-    --print-h: min(119vw, clamp(314px, 100svh - 464px, 540px));
+    --print-h: min(119vw, clamp(260px, 100svh - 518px, 486px));
   }
   .mobile-nav summary, .lang { width: 44px; justify-content: center }
   nav .cta { padding-inline: 10px }
@@ -367,7 +376,11 @@ footer span a { text-decoration: underline }
 @media (max-width: 370px) {
   .hero nav { padding-inline: 8px; font-size: 12px; gap: 4px }
   .brand { margin-right: -4px }
-  nav .cta { padding-inline: 6px }
+  nav .cta { padding-inline: 6px; gap: 5px }
+  nav .wa-compact .wa-mark { width: 18px; height: 18px }
+  .hero-join { gap: 7px; padding: 0 10px; font-size: 14px }
+  .hero-join > span { font-size: 14px }
+  .hero-join .wa-mark { width: 20px; height: 20px }
   .views button { font-size: 13px }
   .views span { display: block }
   .line { grid-template-columns: 1fr; gap: 4px }

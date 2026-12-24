@@ -19,6 +19,7 @@ function page(measurement = 'on', blocked = false, config = {}) {
       documentElement: {lang: 'en'}, createElement: () => retry,
       currentScript: {dataset: {measurement}},
       querySelector: s => s === '#measurement' ? label : s === '.join-whatsapp' ? join : null,
+      querySelectorAll: s => s === '.join-whatsapp' ? [join] : [],
       referrer: config.referrer ?? 'https://CANARY.invalid/?token=CANARY'
     },
     location: {hostname:'site.invalid', search: config.search ?? '?utm_source=tiktok&email=CANARY'},
