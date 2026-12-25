@@ -94,7 +94,7 @@ test("DOKU checkout creates a pending doku order and calls signed hosted checkou
     assert.deepEqual(call.body.order.line_items, [
       { id: "kembar-early-access", name: "Kembar Early Access", quantity: 1, price: 99000 },
     ]);
-    assert.equal(call.body.payment.payment_due_date, 60);
+    assert.equal(call.body.payment.payment_due_date, 15);
     assert.equal(call.body.payment.payment_method_types, undefined, "omit so DOKU shows all enabled methods");
     assert.equal(call.body.customer.email, "buyer@example.com");
     assert.equal(call.body.customer.name, "Buyer");

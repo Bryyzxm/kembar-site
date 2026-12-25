@@ -44,7 +44,8 @@ export async function rights({route,env,body,reply,url},user){
     user.device=device;
     const state=await access(env,user);
     if(paid&&!state.devices.some(d=>d.id===device))return reply({...state,error:'device_limit'},409);
-    return reply(state);
+    const last=await sql(env,"SELECT order_id,status,created_at FROM orders WHERE account_id=? AND kind!='legacy' ORDER BY created_at DESC LIMIT 1",id).first();
+    return reply({...state,current:device,last_order:last});
   }
   if(route==='GET /v1/access')return reply(await access(env,user));
 }

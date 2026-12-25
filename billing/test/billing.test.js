@@ -27,7 +27,7 @@ test("checkout fails closed when price is not configured", async () => {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ email: "a@b.co" }),
   });
-  const res = await worker.fetch(req, { DB: {} });
+  const res = await worker.fetch(req, { LEGACY_CHECKOUT: "test", DB: {} });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, "pricing_not_configured");
 });
