@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Buy kembar</title>
+<meta name="description" content="Choose how to pay for kembar and retrieve your license key.">
+<meta name="kembar-billing-base" content="https://kembar-billing.bryyzxm.workers.dev">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/buy.css">
+<script src="../assets/buy.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../" aria-label="kembar home"><img src="../assets/lockup-light.svg" alt="kembar" width="114" height="30"></a>
+    <a class="back" href="../">Back to site</a>
+    <a class="lang" lang="id" hreflang="id" href="id/">ID</a>
+  </header>
+  <main>
+    <h1>Buy kembar</h1>
+    <p class="lede">Choose how you want to pay. Price and currency are shown on the payment page.</p>
+    <form id="checkout-form" novalidate>
+      <fieldset>
+        <legend>Where are you paying from?</legend>
+        <div class="rails">
+          <label class="rail">
+            <input type="radio" name="rail" value="doku">
+            <em>Indonesia · IDR</em>
+            <b>Indonesia</b>
+            <span>QRIS, virtual account, e-wallet, retail and cards via DOKU.</span>
+          </label>
+          <label class="rail">
+            <input type="radio" name="rail" value="polar">
+            <em>International</em>
+            <b>Outside Indonesia</b>
+            <span>Card and international checkout via Polar.</span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="email">Email for the receipt and license</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@email.com">
+      </div>
+      <div class="field">
+        <label for="name">Name <span class="hint">(optional)</span></label>
+        <input id="name" name="name" type="text" autocomplete="name" maxlength="50">
+      </div>
+      <button class="primary" type="submit">Continue to payment</button>
+      <p id="checkout-status" class="status" role="status" aria-live="polite"></p>
+      <p class="hint">After payment you will return here to retrieve your license key with your order ID and email.</p>
+    </form>
+
+    <section class="lookup" aria-labelledby="lookup-title">
+      <h2 id="lookup-title">Already paid?</h2>
+      <p class="lede">Enter the order ID from the payment confirmation and the email you used.</p>
+      <p id="return-hint" class="status" role="status" hidden></p>
+      <form id="lookup-form" novalidate>
+        <div class="field">
+          <label for="lookup-order-id">Order ID</label>
+          <input id="lookup-order-id" name="order_id" type="text" autocomplete="off" required placeholder="kembar-doku-… or kembar-polar-…">
+        </div>
+        <div class="field">
+          <label for="lookup-email">Email</label>
+          <input id="lookup-email" name="email" type="email" autocomplete="email" required placeholder="you@email.com">
+        </div>
+        <button class="secondary" type="submit">Get license key</button>
+        <p id="lookup-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+      <div id="key-result" class="key-result" aria-live="polite">
+        <strong>License key</strong>
+        <code id="license-key"></code>
+        <small id="license-meta"></small>
+        <button id="copy-key" class="secondary" type="button">Copy key</button>
+      </div>
+    </section>
+  </main>
+  <footer>kembar · <a href="../">kembar.web.id</a></footer>
+</div>
+</body>
+</html>

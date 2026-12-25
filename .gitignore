@@ -1,4 +1,9 @@
 .DS_Store
 .playwright-mcp/
 node_modules/
+billing/.wrangler/
+billing/.dev.vars
 site/assets/glass/.vite/
+
+billing/.dev.vars.*
+billing/.env*
