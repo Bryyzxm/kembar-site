@@ -1,3 +1,4 @@
+import {admin} from './admin.js';
 import {orders} from './payment.js';
 import {pricing,bridge,quote} from './pricing.js';
 import {rights,trial} from "./access.js";
@@ -15,6 +16,7 @@ export async function api(request,env,origin,ctx){
     if(route==='POST /v1/checkout/exchange')return await bridge(args);
     const user=await authenticate(args);
     if(user instanceof Response)return user;
+    if(url.pathname.startsWith('/v1/admin/'))return await admin(args,user);
     const state=await rights(args,user)||await trial(args,user); if(state)return state;
     if(route==='GET /v1/quote')return reply(await quote(env,user));
     if(route==='POST /v1/checkout/session')return await bridge(args,user);

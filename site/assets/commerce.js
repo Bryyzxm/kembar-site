@@ -9,8 +9,9 @@ function add(tag,text,parent=root){const el=document.createElement(tag);el.textC
 function link(text,path,parent=root,primary=true){const a=add('a',text,parent);a.href=path;if(primary)a.className='action';return a}
 function button(text,fn,parent=root){const b=add('button',text,parent);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(err){error(err)}finally{b.disabled=false}};return b}
 function field(label,type='text',parent=root){const el=add('input','',add('label',label,parent));el.type=type;el.required=true;return el}
+let adminToken;
 async function request(path,body,method=body?'POST':'GET'){
- const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(adminToken&&path.startsWith('admin/')?{'X-Kembar-Admin':adminToken}:{})},body:body?JSON.stringify(body):undefined});
  const data=await res.json();
  if(!res.ok){if(data.order_id)location.assign('/payment/status/?order_id='+data.order_id);throw Error(data.error)}
  return data;
@@ -94,6 +95,7 @@ async function main(){
  if(page==='login')return login();
  if(page==='buy'||page==='renew')return buy();
  if(page==='payment')return status();
+ if(page==='admin')return dashboard();
  if(page==='account')return account();
 }
 main().catch(error);
@@ -113,4 +115,36 @@ async function account(){
  add('h2',t('Riwayat pembayaran','Order history'));
  for(const order of history){const row=add('article',date(order.created_at)+' · '+price(order.amount_minor??order.amount_idr,order.currency));add('p',order.order_id+' · '+order.status,row);link(order.status==='paid'?t('Bukti','Receipt'):t('Cek status','Check status'),'/payment/status/?order_id='+encodeURIComponent(order.order_id),row)}
  support();button(t('Keluar','Sign out'),async()=>{await request('auth/logout',{});location.replace('/login/')});
+}
+async function dashboard(q=''){
+ await request('me');root.replaceChildren();add('small','KEMBAR ADMIN');add('h1','Overview');
+ if(!adminToken){const token=field('Admin token','password');token.autocomplete='off';button('Masuk',async()=>{adminToken=token.value;try{await dashboard()}catch(e){adminToken='';await dashboard();throw e}});return}
+ const get=path=>request('admin/'+path);
+ const [{metrics,money},batches,users,orders,logs,funnel]=await Promise.all(['overview','batches','accounts?q='+encodeURIComponent(q),'orders?q='+encodeURIComponent(q),'audit','funnel'].map(get));
+ for(const m of money)add('p',m.currency+' · Gross '+price(m.gross,m.currency)+' · Refund '+price(m.refunds,m.currency)+' · Net '+price(m.net,m.currency));
+ for(const [key,n] of Object.entries(metrics))add('span',key+' '+n+' • ');
+ add('p','Trial → paid '+(metrics.trials?Math.round(100*metrics.converted/metrics.trials):0)+'%');
+ const act=(row,label,path,values={})=>button(label,async()=>{
+   const reason=prompt('Alasan untuk audit');if(!reason||!confirm(label+' '+path+'?'))return;
+   await request('admin/'+path,{confirm:true,reason,...(typeof values==='function'?values():values)});await dashboard(q);
+ },row);
+ add('h2','Founding Creator');
+ for(const b of batches){
+   const row=add('article',(b.id===11?'Regular':'Batch '+b.id)+' · '+price(b.idr)+' / '+price(b.usd,'USD')+' · '+(b.opened?'Dibuka':'Ditutup'));
+   add('p',`${b.sold}/${b.capacity||'∞'} terjual · ${b.reserved} reservasi · ${b.pending} pending`,row);
+   const path='batches/'+b.id+'/';
+   if(b.opened)act(row,'Tutup',path+'close');else if(b.sold!==b.capacity&&(b.id===1||batches[b.id-2].sold===10))act(row,'Buka',path+'open');
+   act(row,'Ubah harga',path+'price',()=>({idr:Number(prompt('IDR',b.idr)),usd:Number(prompt('USD cents',b.usd))}));
+ }
+ add('h2','Pelanggan');const search=field('Email atau nomor pesanan');search.value=q;button('Cari',()=>dashboard(search.value));
+ for(const u of users){const row=add('article',u.email+' · '+u.status+' · '+u.trial);const path='accounts/'+u.account_id+'/';
+   add('p',date(u.activated_at)+' → '+date(u.expires_at),row);
+   if(u.trial==='trial_running')act(row,'Reset trial',path+'reset');
+   act(row,'Kirim ulang email terakhir',path+'resend');
+   for(const d of u.devices)act(row,'Lepas '+d.name,path+'remove',{device:d.id});
+ }
+ add('h2','Transaksi dan refund');
+ for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.refund||''));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
+ add('h2','Funnel');for(const f of funnel)add('p',f.event+' · '+f.count);
+ add('h2','Audit');for(const log of logs)add('article',[log.created,log.actor,log.action,log.target,log.reason].join(' · '));
 }
