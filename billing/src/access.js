@@ -45,7 +45,7 @@ export async function rights({route,env,body,reply,url},user){
     const state=await access(env,user);
     if(paid&&!state.devices.some(d=>d.id===device))return reply({...state,error:'device_limit'},409);
     const last=await sql(env,"SELECT order_id,status,created_at FROM orders WHERE account_id=? AND kind!='legacy' ORDER BY created_at DESC LIMIT 1",id).first();
-    return reply({...state,current:device,last_order:last});
+    return reply(await proof(env,{...state,current:device,last_order:last}));
   }
   if(route==='GET /v1/access')return reply(await access(env,user));
 }
@@ -63,4 +63,13 @@ export async function trial({env,route,body,reply},user){
     if(!result)fail(409,'invalid_project');
   }
   return reply(await access(env,user));
+}
+
+async function proof(env,state){
+  if(!env.ACCESS_SIGNING_KEY||state.status!=='active'||!state.can_export)return state;
+  const issued=Date.now(),until=Math.min(issued+7*day,Date.parse(state.expires_at)||Infinity);
+  const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(env.ACCESS_SIGNING_KEY),c=>c.charCodeAt(0)),'Ed25519',false,['sign']);
+  const payload=JSON.stringify({state,issued,until});
+  const sig=await crypto.subtle.sign('Ed25519',key,new TextEncoder().encode(payload));
+  return {...state,proof:{payload,signature:btoa(String.fromCharCode(...new Uint8Array(sig)))}};
 }
