@@ -1,3 +1,4 @@
+import {orders} from './payment.js';
 import {pricing,bridge,quote} from './pricing.js';
 import {rights,trial} from "./access.js";
 import {authenticate,fail} from './accounts.js';
@@ -17,6 +18,7 @@ export async function api(request,env,origin,ctx){
     const state=await rights(args,user)||await trial(args,user); if(state)return state;
     if(route==='GET /v1/quote')return reply(await quote(env,user));
     if(route==='POST /v1/checkout/session')return await bridge(args,user);
+    const order=await orders(args,user); if(order)return order;
     fail(404,'not_found');
   }catch(e){return e.status?reply({error:e.message},e.status):reply({error:'service_error'},503)}
 }

@@ -52,7 +52,7 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
-async function hmacSha256Base64(secret, text) {
+export async function hmacSha256Base64(secret, text) {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -64,7 +64,7 @@ async function hmacSha256Base64(secret, text) {
   return bytesToBase64(new Uint8Array(signature));
 }
 
-async function sha256Base64(text) {
+export async function sha256Base64(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return bytesToBase64(new Uint8Array(digest));
 }
@@ -151,7 +151,7 @@ export function dokuConfig(env) {
   return { clientId, secretKey, ok: Boolean(clientId && secretKey) };
 }
 
-function dokuBase(env) {
+export function dokuBase(env) {
   return env.DOKU_IS_PRODUCTION === "true"
     ? "https://api.doku.com"
     : "https://api-sandbox.doku.com";
@@ -248,7 +248,7 @@ async function handleDokuCheckout(request, env, origin) {
         { id: "kembar-early-access", name: env.PLAN_NAME || "Kembar Early Access", quantity: 1, price: amount },
       ],
     },
-    payment: { payment_due_date: 60 },
+    payment: { payment_due_date: 15 },
     customer,
     additional_info: {
       override_notification_url: `${new URL(request.url).origin}/webhook/doku`,
@@ -377,6 +377,8 @@ async function handleDokuWebhook(request, env) {
     const order = await env.DB.prepare("SELECT * FROM orders WHERE order_id = ?").bind(orderId).first();
     if (!order || order.rail !== "doku") {
       result = { unknown_order: true };
+    } else if (order.kind && order.kind !== 'legacy') {
+      result = await settle(env,order,payload);
     } else {
       const status = dokuStatusToOrderStatus(payload?.transaction?.status);
       if (status === "paid") {
@@ -713,10 +715,11 @@ async function handleValidate(request, env, origin) {
   );
 }
 
+import {settle,sweep} from './payment.js';
 import {api} from './api.js';
 import {deliver} from './accounts.js';
 export default {
-  async scheduled(event,env){ await deliver(env); },
+  async scheduled(event,env){ await Promise.all([deliver(env),sweep(env)]); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = corsOriginFor(request, env);
@@ -735,6 +738,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "kembar-billing", production: env.DOKU_IS_PRODUCTION === "true" });
     }
+    if (url.pathname.startsWith('/api/checkout/') && env.LEGACY_CHECKOUT !== 'test') return json({error:'use_account_checkout'},410,origin);
     if (request.method === "POST" && url.pathname === "/api/checkout/doku") return handleDokuCheckout(request, env, origin);
     if (request.method === "POST" && url.pathname === "/api/checkout/polar") return handlePolarCheckout(request, env, origin);
     if (request.method === "POST" && url.pathname === "/webhook/doku") return handleDokuWebhook(request, env);

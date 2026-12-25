@@ -8,7 +8,7 @@ export const POLAR_ORDER_ID = "00000000-0000-4000-8000-000000000004";
 
 export function polarEnv(db = makeD1(), overrides = {}) {
   return {
-    DB: db,
+    LEGACY_CHECKOUT: 'test', DB: db,
     POLAR_ACCESS_TOKEN: "polar_oat_test_token",
     POLAR_WEBHOOK_SECRET: POLAR_SECRET,
     POLAR_PRODUCT_ID,

@@ -6,7 +6,7 @@ export const DOKU_SECRET = "doku-test-secret-key";
 
 export function dokuEnv(db = makeD1(), overrides = {}) {
   return {
-    DB: db,
+    LEGACY_CHECKOUT: 'test', DB: db,
     DOKU_CLIENT_ID,
     DOKU_SECRET_KEY: DOKU_SECRET,
     DOKU_IS_PRODUCTION: "false",
