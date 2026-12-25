@@ -29,3 +29,16 @@
 .shop [role=alert] {color:#a21b3a}
 @media(max-width:720px){.offer-wrap {grid-template-columns:1fr}.shop {background-size:auto 370px}.shop nav {font-size:14px;gap:10px}.shop-actions{font-size:14px}.shop-actions .cta{padding:0 12px}}
 @media print {.shop nav,.shop footer,.shop button,.shop .action{display:none}.shop main{box-shadow:none;border:0}}
+.shop {background-repeat:no-repeat;background-size:100% 360px,cover;background-position:center top;background-attachment:fixed}
+.shop nav a:first-child {display:flex;align-items:center;padding:7px 10px;background:white;border-radius:6px}
+.shop nav img {width:90px}
+.shop-actions {position:relative;z-index:4}
+.hero .shop-actions small {display:block;flex:0 0 100%;font-size:14px;margin:0}
+@media(min-width:681px){
+ .hero {--mid:62%;--print-h:min(42svh,44vw,640px);height:max(790px,100svh - 12px)}
+ .hero h1 {font-size:min(6vw,7.4svh,104px)}
+ .hero header {margin-top:0}
+ .hero header p {margin-top:8px}
+ .shop-actions {margin-top:12px}
+}
+@media(min-width:681px) and (max-width:940px){.hero header p{max-width:52ch}.hero {--mid:63%;--print-h:min(38svh,40vw)}}
