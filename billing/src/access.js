@@ -48,3 +48,18 @@ export async function rights({route,env,body,reply,url},user){
   }
   if(route==='GET /v1/access')return reply(await access(env,user));
 }
+
+export async function trial({env,route,body,reply},user){
+  if(!['POST /v1/trial/start','POST /v1/trial/complete'].includes(route))return;
+  if(user.kind!=='desktop'||!user.device||!/^[a-f0-9]{32}$/.test(body.project||''))fail(403,'invalid_project');
+  const {id,device}=user, ts=new Date().toISOString();
+  if(route.endsWith('start')){
+    if(!(await access(env,user)).status.startsWith('trial_'))fail(409,'trial_unavailable');
+    await sql(env,`INSERT OR IGNORE INTO trials SELECT ?,?,?,?,NULL WHERE NOT EXISTS(SELECT 1 FROM entitlements WHERE account_id=?)`,id,body.project,device,ts,id).run();
+    if(!await sql(env,'SELECT 1 FROM trials WHERE account_id=? AND project=? AND installation=? AND completed IS NULL',id,body.project,device).first())fail(409,'trial_locked');
+  }else{
+    const result=await sql(env,`UPDATE trials SET completed=COALESCE(completed,?) WHERE account_id=? AND project=? AND installation=? RETURNING completed`,ts,id,body.project,device).first();
+    if(!result)fail(409,'invalid_project');
+  }
+  return reply(await access(env,user));
+}
