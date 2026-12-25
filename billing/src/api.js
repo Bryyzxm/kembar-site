@@ -1,3 +1,4 @@
+import {pricing,bridge,quote} from './pricing.js';
 import {rights,trial} from "./access.js";
 import {authenticate,fail} from './accounts.js';
 export async function api(request,env,origin,ctx){
@@ -9,9 +10,13 @@ export async function api(request,env,origin,ctx){
     const body=request.method==='POST'?await request.json().catch(()=>null):{};
     if(!body||typeof body!=='object')fail(400,'invalid_json');
     const args={request,env,body,route,url,reply,ctx};
+    if(route==='GET /v1/pricing')return reply(await pricing(env));
+    if(route==='POST /v1/checkout/exchange')return await bridge(args);
     const user=await authenticate(args);
     if(user instanceof Response)return user;
     const state=await rights(args,user)||await trial(args,user); if(state)return state;
+    if(route==='GET /v1/quote')return reply(await quote(env,user));
+    if(route==='POST /v1/checkout/session')return await bridge(args,user);
     fail(404,'not_found');
   }catch(e){return e.status?reply({error:e.message},e.status):reply({error:'service_error'},503)}
 }
