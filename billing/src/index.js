@@ -713,8 +713,11 @@ async function handleValidate(request, env, origin) {
   );
 }
 
+import {api} from './api.js';
+import {deliver} from './accounts.js';
 export default {
-  async fetch(request, env) {
+  async scheduled(event,env){ await deliver(env); },
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = corsOriginFor(request, env);
     if (request.method === "OPTIONS") {
@@ -722,7 +725,8 @@ export default {
         status: 204,
         headers: {
           ...(origin ? { "access-control-allow-origin": origin } : {}),
-          "access-control-allow-methods": "POST, GET, OPTIONS",
+          "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
+          "access-control-allow-credentials": "true",
           "access-control-allow-headers": "content-type",
           "vary": "Origin",
         },
@@ -737,6 +741,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/webhook/polar") return handlePolarWebhook(request, env);
     if (request.method === "POST" && url.pathname === "/api/license/lookup") return handleLookup(request, env, origin);
     if (request.method === "POST" && url.pathname === "/v1/license/validate") return handleValidate(request, env, origin);
+    if(url.pathname.startsWith('/v1/')) return api(request,env,origin,ctx);
     return json({ error: "not_found" }, 404, origin);
   },
 };
