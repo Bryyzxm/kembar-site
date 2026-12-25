@@ -1,3 +1,4 @@
+import {measure} from './lifecycle.js';
 import {releases,download} from './releases.js';
 import {access} from './access.js';
 import {admin} from './admin.js';
@@ -14,6 +15,7 @@ export async function api(request,env,origin,ctx){
     const body=request.method==='POST'?await request.json().catch(()=>null):{};
     if(!body||typeof body!=='object')fail(400,'invalid_json');
     const args={request,env,body,route,url,reply,ctx};
+    if(route==='POST /v1/measure')return await measure(args);
     if(route==='GET /v1/releases')return reply(await releases(env));
     if(route.startsWith('GET /v1/download/'))return await download(env,url.pathname.split('/').pop());
     if(route==='GET /v1/pricing')return reply(await pricing(env));

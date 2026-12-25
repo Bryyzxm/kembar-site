@@ -715,11 +715,11 @@ async function handleValidate(request, env, origin) {
   );
 }
 
-import {settle,sweep} from './payment.js';
+import {settle} from './payment.js';
 import {api} from './api.js';
-import {deliver} from './accounts.js';
+import {scheduled} from './lifecycle.js';
 export default {
-  async scheduled(event,env){ await Promise.all([deliver(env),sweep(env)]); },
+  scheduled,
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = corsOriginFor(request, env);

@@ -48,6 +48,7 @@ function login(email=''){
    if(!input.reportValidity())return;
    if(!email){await request('auth/request-otp',{email:input.value});return login(input.value)}
    await request('auth/verify-otp',{email,code:input.value});
+   measure('login');
    const next=params.get('next')||'';location.replace(/^\/(buy|renew|account|payment\/status|admin)\//.test(next)?next:'/account/');
  });
  input.onkeydown=e=>{if(e.key==='Enter')go.click()};
@@ -65,7 +66,7 @@ async function buy(){
  if(q.special)add('p',q.kind==='renewal'?t('Harga renewal pertama diterapkan.','First renewal price applied.'):t('Harga sama untuk satu renewal dalam batas 30 hari setelah berakhir.','One renewal at this price up to 30 days after expiry.'));
  add('p',t('Harga dikunci 15 menit saat checkout dimulai. Biaya AI terpisah. Tanpa auto-debit.','Your price is held for 15 minutes at checkout. AI costs extra. No automatic charges.'));
  link(t('Ketentuan','Terms'),'/terms/',root,false);add('span',' · ');link('Refund','/refund/',root,false);add('br','');
- button(t('Bayar melalui DOKU','Pay with DOKU'),async()=>{const order=await request('checkout',{...q,locale:lang});location.assign(order.redirect_url)});
+ button(t('Bayar melalui DOKU','Pay with DOKU'),async()=>{const order=await request('checkout',{...q,locale:lang});measure('checkout');location.assign(order.redirect_url)});
 }
 async function status(start=Date.now()){
  const o=await request('orders/'+encodeURIComponent(params.get('order_id')));
@@ -73,7 +74,7 @@ async function status(start=Date.now()){
  add('p',price(o.amount_minor??o.amount_idr,o.currency)+' · '+date(o.paid_at||o.created_at));
  if(o.status==='paid'){
    add('p',matchMedia('(max-width:650px)').matches?t('Buka email di laptop untuk mengunduh dan mengaktifkan Kembar.','Open your email on your laptop to download and activate Kembar.'):t('Kembali ke aplikasi atau download dan login dengan email yang sama.','Return to Kembar or download and sign in with the same email.'));
-   download();button(t('Cetak bukti','Print receipt'),()=>print());
+   measure(o.kind==='renewal'?'renewal':'payment',o.order_id);download();button(t('Cetak bukti','Print receipt'),()=>print());
  }else if(['pending','processing','reconciliation_required'].includes(o.status)){
    add('p',t('Menunggu konfirmasi. Hindari pembayaran ulang. Reservasi hingga ','Awaiting confirmation. Do not pay twice. Reserved until ')+date(o.deadline));
    if(o.redirect_url)link(t('Lanjutkan ke DOKU','Continue to DOKU'),o.redirect_url);
@@ -92,6 +93,7 @@ async function main(){
  }else localStorage.setItem('kembar.lang',lang);
  root.replaceChildren();
  if(landing||page==='pricing')return offer();
+ if(['privacy','terms','refund','help','ai','requirements','installation'].includes(page))return guide();
  if(page==='login')return login();
  if(page==='buy'||page==='renew')return buy();
  if(page==='payment')return status();
@@ -99,7 +101,7 @@ async function main(){
  if(page==='download')return installers();
  if(page==='account')return account();
 }
-main().catch(error);
+window.addEventListener('DOMContentLoaded',()=>main().catch(error),{once:true});
 async function account(){
  const [s,history]=await Promise.all([request('access'),request('orders')]);
  root.replaceChildren();add('small',s.email);add('h1',t('Akun saya','My account'));
@@ -162,4 +164,35 @@ async function installers(){
    link('Download '+platform,(api.startsWith('https:')?'https://download.kembar.web.id':api)+'/v1/download/'+release.file);
  }
  link(t('Panduan install','Installation guide'),'/installation/');link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'));
+}
+function measure(event,once=''){
+ try{
+  const consent=JSON.parse(localStorage.getItem('kembar.measurement.v1'));
+  if(!consent?.visitor||consent.revoked||sessionStorage.getItem(event+once))return;
+  sessionStorage.setItem(event+once,'1');
+  fetch(api+'/v1/measure',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,event})}).catch(()=>{});
+ }catch{/* Storage may be disabled. */}
+}
+if(landing){
+ measure('landing');document.addEventListener('play',()=>measure('demo'),{capture:true,once:true});
+ document.querySelector('#measurement input')?.addEventListener('change',()=>queueMicrotask(()=>measure('landing')));
+}
+document.addEventListener('click',event=>{
+ const a=event.target.closest('a');if(!a)return;
+ if(a.pathname.startsWith('/v1/download/'))measure('download');
+ if(a.pathname.startsWith('/buy/'))measure('upgrade');
+});
+function guide(){
+ const docs={
+ privacy:['Privacy',t('Kami menyimpan email terverifikasi, sesi, ID instalasi acak, ID trial, status akses dan riwayat transaksi untuk menyediakan layanan. DOKU memproses pembayaran dan Resend mengirim email. Footage, project, transkrip, API key, percakapan AI dan hasil render tidak dikirim ke server billing. Provider AI pilihan kamu memproses data sesuai pengaturannya. Pengukuran funnel opsional. Hubungi bantuan untuk permintaan data atau penutupan akun.','We store your verified email, sessions, random installation and trial IDs, access and transaction records to provide the service. DOKU processes payments and Resend sends email. Footage, projects, transcripts, API keys, AI chats and renders stay off the billing server. Your chosen AI provider processes data under its own settings. Funnel measurement is optional. Contact support about data or closing an account.')],
+ terms:[t('Ketentuan penggunaan','Terms of service'),t('Satu akun untuk dua perangkat pribadi. Satu export trial gratis tanpa watermark. Lisensi berlaku 365 hari sejak aktivasi pertama, mencakup update dan penggunaan offline hingga tujuh hari sejak validasi terakhir selama lisensi aktif. Renewal manual. Harga founding berlaku sekali untuk renewal pertama sampai 30 hari setelah berakhir. Biaya AI ditanggung pengguna. Gunakan materi yang kamu punya izin untuk edit.','One account covers two personal devices. One watermark-free trial export. A license includes updates for 365 days from first activation. Offline access lasts up to seven days after validation within the term. Renew manually. Founding pricing applies once, through 30 days after expiry. You cover AI costs. Use media you have permission to edit.')],
+ refund:[t('Draft kebijakan refund','Draft refund policy'),t('Usulan untuk review pemilik sebelum publikasi. Jangka waktu sukarela 14 hari sejak pembayaran masih menunggu persetujuan. Untuk pembayaran ganda atau masalah akses, hubungi bantuan dengan nomor pesanan. Jangan kirim OTP, API key, atau data kartu.','For owner review before publication. A voluntary 14-day window from payment is proposed and awaits approval. For duplicate payments or access issues, contact support with your order number. Never send OTPs, API keys or card details.')],
+ ai:[t('Koneksi AI','Connect AI'),t('Buka Pengaturan → Koneksi AI. Pilih coding agent yang sudah login atau provider API kamu. Simpan credential di perangkat dan tes koneksi sebelum import.','Open Settings → AI connections. Select a signed-in coding agent or your API provider. Save credentials on the device and test before importing.')],
+ requirements:[t('Persyaratan sistem','System requirements'),t('Lihat versi OS, arsitektur, dan ukuran installer untuk setiap build yang tersedia di halaman download. Siapkan ruang tambahan untuk footage dan file render. Internet diperlukan untuk login dan aktivasi.','See the download page for supported operating systems, architecture and installer size for each available build. Allow extra space for footage and renders. Login and activation require internet.')],
+ installation:[t('Panduan instalasi','Installation guide'),t('Pilih build yang sesuai di halaman download. Cocokkan SHA-256, buka installer yang sudah ditandatangani, lalu ikuti petunjuk sistem. Login dengan email pembelian dan hubungkan AI. Jika ada peringatan keamanan, hentikan instalasi dan hubungi bantuan.','Choose your build on Downloads. Check SHA-256, open the signed installer and follow the system prompts. Sign in with the purchase email and connect AI. Stop and contact support if a security warning appears.')],
+ help:[t('Bantuan Kembar','Kembar support'),t('Untuk masalah trial, instalasi, atau pembayaran sertakan nomor pesanan jika ada. Jangan lampirkan password, OTP, atau API key.','For trial, installation or payment issues include your order number if available. Leave out passwords, OTPs and API keys.')]
+ };
+ const [title,text]=docs[page];add('h1',title);add('p',text);
+ if(page==='help')link('hello@mail.kembar.web.id','mailto:hello@mail.kembar.web.id');
+ for(const key of ['ai','installation','requirements','help'])if(key!==page)link(docs[key][0],'/'+key+'/');download();
 }

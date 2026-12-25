@@ -41,3 +41,6 @@ RATE_LIMIT_PER_MIN = "60"
 binding = "DB"
 database_name = "kembar-billing"
 database_id = "4e54a90d-b93b-49b4-8048-88854312aad8"
+
+[triggers]
+crons = ["* * * * *"]
