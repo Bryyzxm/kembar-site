@@ -1,3 +1,4 @@
+import {rights} from "./access.js";
 import {authenticate,fail} from './accounts.js';
 export async function api(request,env,origin,ctx){
   const headers={'cache-control':'no-store','vary':'Origin',...(origin?{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'}:{})};
@@ -10,6 +11,7 @@ export async function api(request,env,origin,ctx){
     const args={request,env,body,route,url,reply,ctx};
     const user=await authenticate(args);
     if(user instanceof Response)return user;
+    const state=await rights(args,user); if(state)return state;
     fail(404,'not_found');
   }catch(e){return e.status?reply({error:e.message},e.status):reply({error:'service_error'},503)}
 }
