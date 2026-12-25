@@ -1,82 +1,43 @@
 <!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>Beli kembar</title>
-<meta name="description" content="Pilih cara pembayaran kembar dan ambil license key kamu.">
-<meta name="kembar-billing-base" content="https://kembar-billing.bryyzxm.workers.dev">
-<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/buy.css">
-<script src="../../assets/buy.js" defer></script>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <a href="../../id/" aria-label="Beranda kembar"><img src="../../assets/lockup-light.svg" alt="kembar" width="114" height="30"></a>
-    <a class="back" href="../../id/">Kembali ke situs</a>
-    <a class="lang" lang="en" hreflang="en" href="../">EN</a>
-  </header>
-  <main>
-    <h1>Beli kembar</h1>
-    <p class="lede">Pilih cara kamu mau bayar. Harga dan mata uang ditampilkan di halaman pembayaran.</p>
-    <form id="checkout-form" novalidate>
-      <fieldset>
-        <legend>Kamu bayar dari mana?</legend>
-        <div class="rails">
-          <label class="rail">
-            <input type="radio" name="rail" value="doku">
-            <em>Indonesia · IDR</em>
-            <b>Indonesia</b>
-            <span>QRIS, virtual account, e-wallet, ritel, dan kartu lewat DOKU.</span>
-          </label>
-          <label class="rail">
-            <input type="radio" name="rail" value="polar">
-            <em>Internasional</em>
-            <b>Luar Indonesia</b>
-            <span>Kartu dan pembayaran internasional lewat Polar.</span>
-          </label>
-        </div>
-      </fieldset>
-      <div class="field">
-        <label for="email">Email untuk bukti pembayaran dan lisensi</label>
-        <input id="email" name="email" type="email" autocomplete="email" required placeholder="kamu@email.com">
-      </div>
-      <div class="field">
-        <label for="name">Nama <span class="hint">(opsional)</span></label>
-        <input id="name" name="name" type="text" autocomplete="name" maxlength="50">
-      </div>
-      <button class="primary" type="submit">Lanjut ke pembayaran</button>
-      <p id="checkout-status" class="status" role="status" aria-live="polite"></p>
-      <p class="hint">Setelah bayar, kamu kembali ke sini untuk mengambil license key dengan order ID dan email yang sama.</p>
-    </form>
-
-    <section class="lookup" aria-labelledby="lookup-title">
-      <h2 id="lookup-title">Sudah bayar?</h2>
-      <p class="lede">Masukkan order ID dari konfirmasi pembayaran dan email yang kamu pakai.</p>
-      <p id="return-hint" class="status" role="status" hidden></p>
-      <form id="lookup-form" novalidate>
-        <div class="field">
-          <label for="lookup-order-id">Order ID</label>
-          <input id="lookup-order-id" name="order_id" type="text" autocomplete="off" required placeholder="kembar-doku-… atau kembar-polar-…">
-        </div>
-        <div class="field">
-          <label for="lookup-email">Email</label>
-          <input id="lookup-email" name="email" type="email" autocomplete="email" required placeholder="kamu@email.com">
-        </div>
-        <button class="secondary" type="submit">Ambil license key</button>
-        <p id="lookup-status" class="status" role="status" aria-live="polite"></p>
-      </form>
-      <div id="key-result" class="key-result" aria-live="polite">
-        <strong>License key</strong>
-        <code id="license-key"></code>
-        <small id="license-meta"></small>
-        <button id="copy-key" class="secondary" type="button">Salin key</button>
-      </div>
-    </section>
-  </main>
-  <footer>kembar · <a href="../../id/">kembar.web.id</a></footer>
-</div>
-</body>
-</html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Kembar · Buy/Id</title><script>
+  // Agent/testing loads are excluded from Cloudflare Web Analytics. Real visitors keep the beacon.
+  (() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      const flagged = /(?:^|;\s*)kembar_test=1(?:;|$)/.test(document.cookie);
+      if (params.has('kembar_test')) {
+        document.cookie = 'kembar_test=1; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+      }
+      const test = params.has('kembar_test') || flagged || navigator.webdriver ||
+        /HeadlessChrome|Electron|Playwright|Puppeteer|opencode|BrowserClaw|BrowserOS/i.test(navigator.userAgent);
+      if (!test) return;
+      const blocked = value => /cloudflareinsights\.com|\/cdn-cgi\/rum/i.test(String(value && value.url || value));
+      const beacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+      if (beacon) navigator.sendBeacon = (url, data) => blocked(url) ? false : beacon(url, data);
+      const open = XMLHttpRequest.prototype.open;
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        this.__kembarBlocked = blocked(url);
+        return open.call(this, method, url, ...rest);
+      };
+      XMLHttpRequest.prototype.send = function(...args) {
+        if (this.__kembarBlocked) return;
+        return send.apply(this, args);
+      };
+      const fetch = window.fetch;
+      if (fetch) window.fetch = function(input, init) {
+        return blocked(input) ? Promise.resolve(new Response(null, {status: 204})) : fetch.call(this, input, init);
+      };
+      const remove = () => document.querySelectorAll('script[src*="cloudflareinsights.com"]').forEach(script => script.remove());
+      new MutationObserver(remove).observe(document.documentElement, {childList: true, subtree: true});
+      remove();
+      addEventListener('DOMContentLoaded', remove);
+    } catch (e) {}
+  })();
+</script>
+<link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/commerce.css">
+<script type="module" src="/assets/commerce.js"></script></head>
+<body class="shop"><nav><a href="/id/"><img src="/assets/lockup-light.svg" alt="kembar" width="110"></a></nav>
+<main id="commerce" aria-live="polite"><p>Memuat…</p></main><footer></footer></body></html>
