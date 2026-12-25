@@ -1,0 +1,17 @@
+name = "kembar-billing-local"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+[dev]
+port = 8789
+[vars]
+SITE = "http://127.0.0.1:8779"
+ALLOWED_ORIGIN = "http://127.0.0.1:8779"
+DOKU_IS_PRODUCTION = "false"
+POLAR_ENVIRONMENT = "sandbox"
+[[d1_databases]]
+binding = "DB"
+database_name = "kembar-sandbox"
+database_id = "00000000-0000-0000-0000-000000000000"
+[[r2_buckets]]
+binding = "INSTALLERS"
+bucket_name = "kembar-local-installers"

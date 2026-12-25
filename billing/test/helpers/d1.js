@@ -13,9 +13,18 @@ export function makeD1(schema = SCHEMA_SQL) {
   raw.exec(schema);
   return {
     raw,
+    async batch(statements) {
+      raw.exec('BEGIN');
+      try {
+        const rows = statements.map(s => ({results:s.execute()}));
+        raw.exec('COMMIT');
+        return rows;
+      } catch(error) { raw.exec('ROLLBACK'); throw error; }
+    },
     prepare(sql) {
       let args = [];
       const api = {
+        execute() { return raw.prepare(sql).all(...args); },
         bind(...values) {
           args = values;
           return api;
