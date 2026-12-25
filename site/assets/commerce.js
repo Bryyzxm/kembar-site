@@ -94,5 +94,23 @@ async function main(){
  if(page==='login')return login();
  if(page==='buy'||page==='renew')return buy();
  if(page==='payment')return status();
+ if(page==='account')return account();
 }
 main().catch(error);
+async function account(){
+ const [s,history]=await Promise.all([request('access'),request('orders')]);
+ root.replaceChildren();add('small',s.email);add('h1',t('Akun saya','My account'));
+ add('h2',s.batch?(s.batch===11?'Regular':'Founding Creator · Batch '+s.batch):s.plan);
+ add('p',s.status.replaceAll('_',' ')+' · '+s.trial.replaceAll('_',' '));
+ if(s.renewal){
+   for(const [label,when] of [[t('Pembelian','Purchased'),s.paid_at],[t('Aktivasi','Activated'),s.activated_at],[t('Berakhir','Expires'),s.expires_at]])add('p',label+' · '+date(when));
+   add('p','Renewal · '+price(s.renewal.amount,s.renewal.currency));
+   add('p',t('Sisa renewal harga founding · ','Founding renewals left · ')+s.renewal.founding_renewals_remaining);
+   if(s.expires_at&&['active','expired'].includes(s.status)&&s.renewal.currency==='IDR')link(t('Perpanjang','Renew'),'/renew/');
+ }else link(t('Lihat harga','View pricing'),'/pricing/');
+ download();add('h2',t('Perangkat aktif','Active devices')+' · '+s.devices_used+'/2');
+ for(const d of s.devices){const row=add('article',d.name+' · '+date(d.last_seen));button(t('Nonaktifkan','Deactivate'),async()=>{if(confirm(d.name+'?')){await request('devices/'+d.id,null,'DELETE');await account()}},row)}
+ add('h2',t('Riwayat pembayaran','Order history'));
+ for(const order of history){const row=add('article',date(order.created_at)+' · '+price(order.amount_minor??order.amount_idr,order.currency));add('p',order.order_id+' · '+order.status,row);link(order.status==='paid'?t('Bukti','Receipt'):t('Cek status','Check status'),'/payment/status/?order_id='+encodeURIComponent(order.order_id),row)}
+ support();button(t('Keluar','Sign out'),async()=>{await request('auth/logout',{});location.replace('/login/')});
+}
