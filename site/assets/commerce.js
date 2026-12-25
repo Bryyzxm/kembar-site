@@ -96,6 +96,7 @@ async function main(){
  if(page==='buy'||page==='renew')return buy();
  if(page==='payment')return status();
  if(page==='admin')return dashboard();
+ if(page==='download')return installers();
  if(page==='account')return account();
 }
 main().catch(error);
@@ -147,4 +148,18 @@ async function dashboard(q=''){
  for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.refund||''));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
  add('h2','Funnel');for(const f of funnel)add('p',f.event+' · '+f.count);
  add('h2','Audit');for(const log of logs)add('article',[log.created,log.actor,log.action,log.target,log.reason].join(' · '));
+}
+async function installers(){
+ add('small','KEMBAR DESKTOP');add('h1','Download Kembar');
+ add('p',t('Gratis untuk video pertama. Login setelah install.','Your first video is free. Sign in after installation.'));
+ const versions=await request('releases');
+ for(const os of ['macos','windows']){
+   const platform=os==='macos'?'macOS':'Windows';add('h2',platform);
+   const release=versions.find(r=>r.platform===os);
+   if(!release){add('p',t('Belum tersedia.','Not yet available.'));continue}
+   add('p',`v${release.version} · ${(release.size/1048576).toFixed(1)} MB · ${date(release.released)}`);
+   add('p',release.requirements);add('small','SHA256 '+release.sha256);
+   link('Download '+platform,(api.startsWith('https:')?'https://download.kembar.web.id':api)+'/v1/download/'+release.file);
+ }
+ link(t('Panduan install','Installation guide'),'/installation/');link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'));
 }

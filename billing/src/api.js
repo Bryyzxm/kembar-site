@@ -1,3 +1,5 @@
+import {releases,download} from './releases.js';
+import {access} from './access.js';
 import {admin} from './admin.js';
 import {orders} from './payment.js';
 import {pricing,bridge,quote} from './pricing.js';
@@ -12,10 +14,17 @@ export async function api(request,env,origin,ctx){
     const body=request.method==='POST'?await request.json().catch(()=>null):{};
     if(!body||typeof body!=='object')fail(400,'invalid_json');
     const args={request,env,body,route,url,reply,ctx};
+    if(route==='GET /v1/releases')return reply(await releases(env));
+    if(route.startsWith('GET /v1/download/'))return await download(env,url.pathname.split('/').pop());
     if(route==='GET /v1/pricing')return reply(await pricing(env));
     if(route==='POST /v1/checkout/exchange')return await bridge(args);
     const user=await authenticate(args);
     if(user instanceof Response)return user;
+    if(route==='GET /v1/updates'){
+      const state=await access(env,user);
+      if(state.status!=='active'||!state.can_export)fail(403,'license_required');
+      return reply(await releases(env));
+    }
     if(url.pathname.startsWith('/v1/admin/'))return await admin(args,user);
     const state=await rights(args,user)||await trial(args,user); if(state)return state;
     if(route==='GET /v1/quote')return reply(await quote(env,user));
