@@ -19,7 +19,7 @@ try{
   if(action==='checkout'){
    let cookie='';
    const call=async(path,body)=>{
-    const res=await worker.fetch(new Request('http://127.0.0.1:8789/v1/'+path,{method:body?'POST':'GET',headers:{cookie},body:body?JSON.stringify(body):undefined}),f.env);
+    const res=await worker.fetch(new Request('http://127.0.0.1:8789/v1/'+path,{method:body?'POST':'GET',headers:{cookie,'x-kembar-checkout':'1'},body:body?JSON.stringify(body):undefined}),f.env);
     assert.equal(res.status,200,path);cookie=res.headers.get('set-cookie')?.split(';')[0]||cookie;return res.json();
    };
    await call('checkout/exchange',{session});await call('checkout',await call('quote'));await f.pay();

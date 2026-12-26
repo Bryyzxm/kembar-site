@@ -15,7 +15,7 @@ export async function access(env,user){
   const trialState=trial?.completed?'trial_used':trial?'trial_running':'trial_available';
   const status=e?(e.status==='active'&&!live(e)?'expired':e.status):trialState;
   const allowed=(live(e)&&(user.kind==='web'||list.some(d=>d.id===user.device)))||(!e&&!trial?.completed&&(user.kind==='web'||!trial||trial.installation===user.device));
-  const special=!!(e?.remaining&&(!e.expires_at||Date.parse(e.expires_at)+30*day>=Date.now()));
+  const special=!!(e?.remaining&&e.status!=='refunded'&&e.status!=='revoked'&&(!e.expires_at||Date.parse(e.expires_at)+30*day>=Date.now()));
   const regular=await sql(env,'SELECT idr,usd FROM pricing_batches WHERE id=11').first();
   const currency=e?.currency||'IDR';
   return {account_id:id,email:user.email,plan:e?.plan||(e?e.batch<=10?'founding_creator':'regular':'trial'),status,batch:e?.batch,paid_at:e?.paid_at,activated_at:e?.activated_at,expires_at:e?.expires_at,

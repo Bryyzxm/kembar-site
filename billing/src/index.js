@@ -730,7 +730,7 @@ export default {
           ...(origin ? { "access-control-allow-origin": origin } : {}),
           "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
           "access-control-allow-credentials": "true",
-          "access-control-allow-headers": "content-type,x-kembar-admin",
+          "access-control-allow-headers": "content-type,x-kembar-admin,x-kembar-checkout",
           "vary": "Origin",
         },
       });

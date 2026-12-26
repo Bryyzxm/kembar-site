@@ -10,6 +10,7 @@ let f,browser;
 try{
  await Promise.race([once(service.stdout,'data'),once(service,'exit').then(()=>{throw Error('site port busy')})]);
  f=await fixture();browser=await chromium.launch({headless:true});
+ if(process.argv[2])await (await import('./home.mjs')).home(browser,f,process.argv[2],process.argv[3]);
  for(const width of [390,1440]){
   const p=await browser.newPage({viewport:{width,height:900}}),errors=[];
   p.setDefaultTimeout(6000);p.on('pageerror',err=>errors.push(err.message));

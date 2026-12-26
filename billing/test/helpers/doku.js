@@ -9,6 +9,7 @@ export function dokuEnv(db = makeD1(), overrides = {}) {
     LEGACY_CHECKOUT: 'test', DB: db,
     DOKU_CLIENT_ID,
     DOKU_SECRET_KEY: DOKU_SECRET,
+    DOKU_METHODS_15M: "VIRTUAL_ACCOUNT_BNI",
     DOKU_IS_PRODUCTION: "false",
     DOKU_FINISH_URL: "https://kembar.web.id/buy/",
     PRICE_IDR: "99000",

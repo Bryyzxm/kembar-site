@@ -7,7 +7,7 @@ export const sql = (env,query,...params) => env.DB.prepare(query).bind(...params
 export const rows = async (...args) => (await sql(...args).all()).results;
 export const hash = async value => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.encode(value)))));
 export const site = env => env.SITE || 'https://kembar.web.id';
-const cookie = (value,seconds=2592000) => ({'Set-Cookie':`__Host-kembar=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`});
+const cookie = (value,seconds=2592000,name='__Host-kembar') => ({'Set-Cookie':`${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`});
 async function code(env,nonce){
   if(!env.OTP_SECRET) fail(503,'otp_unavailable');
   const key=await crypto.subtle.importKey('raw',bytes.encode(env.OTP_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -25,6 +25,12 @@ export async function deliver(env){
       if(otp && !await sql(env,'SELECT 1 FROM otp_challenges WHERE nonce=? AND used=0 AND attempts<5 AND sent>?',item.id,now-600000).first()){
         await sql(env,'DELETE FROM email_outbox WHERE id=?',item.id).run(); continue;
       }
+      // A renewal or refund can make a queued reminder obsolete before its retry.
+      if(['14','7','1','expired','grace'].includes(item.template) && !await sql(env,
+          `SELECT 1 FROM entitlements WHERE status='active' AND order_id||'-'||expires_at||'-'||?=?
+             AND (?!='grace' OR remaining=1)`,item.template,item.id,item.template).first()){
+        await sql(env,'DELETE FROM email_outbox WHERE id=? AND sent IS NULL',item.id).run();continue;
+      }
       const subject=otp?'Kode login Kembar':messages[item.template] || `Lisensi Kembar berakhir dalam ${item.template} hari.`;
       const text=otp?`Kode login kamu ${await code(env,item.id)}. Berlaku 10 menit. Jangan bagikan kode ini.`:`${subject}\n${site(env)}/account/\n${site(env)}/download/`;
       const res=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Idempotency-Key':item.id,'Content-Type':'application/json'},body:JSON.stringify({from:`Kembar <${otp?'login':item.template==='welcome'?'hello':'billing'}@mail.kembar.web.id>`,to:[item.email],subject,text})});
@@ -32,10 +38,11 @@ export async function deliver(env){
     } catch { /* backoff already scheduled, no payloads logged */ }
   }
 }
-export async function session(env,account,desktop,reply){
+export async function session(env,account,desktop,reply,checkout=false){
+  const seconds=checkout?1200:30*day/1000;
   const token=uid()+uid();
-  await sql(env,'INSERT INTO sessions(digest,account_id,kind,expires) VALUES(?,?,?,?)',await hash(token),account,desktop?'desktop':'web',Date.now()+30*day).run();
-  return reply({account_id:account,...(desktop?{token}:{})},200,desktop?{}:cookie(token));
+  await sql(env,'INSERT INTO sessions(digest,account_id,kind,expires) VALUES(?,?,?,?)',await hash(token),account,checkout?'checkout':desktop?'desktop':'web',Date.now()+seconds*1000).run();
+  return reply({account_id:account,...(desktop?{token}:{})},200,desktop?{}:checkout?cookie(token,seconds,'__Host-kembar-checkout'):cookie(token));
 }
 export async function authenticate({request,env,body,route,reply,ctx}){
   const now=Date.now();
@@ -66,10 +73,13 @@ export async function authenticate({request,env,body,route,reply,ctx}){
     return session(env,(await sql(env,'SELECT id FROM accounts WHERE email=?',email).first()).id,body.desktop===true,reply);
   }
   const bearer=request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
-  const token=bearer||request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-kembar=([^;]+)/)?.[1];
+  const checkout=request.headers.get('x-kembar-checkout')==='1';
+  const token=checkout?request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-kembar-checkout=([^;]+)/)?.[1]:bearer||request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-kembar=([^;]+)/)?.[1];
   if(!token) fail(401,'login_required');
-  const user=await sql(env,`SELECT a.id,a.email,s.kind,s.device,s.digest FROM sessions s JOIN accounts a ON s.account_id=a.id WHERE digest=? AND kind=? AND expires>?`,await hash(token),bearer?'desktop':'web',now).first();
+  const user=await sql(env,`SELECT a.id,a.email,s.kind,s.device,s.digest FROM sessions s JOIN accounts a ON s.account_id=a.id WHERE digest=? AND kind=? AND expires>?`,await hash(token),checkout?'checkout':bearer?'desktop':'web',now).first();
   if(!user)fail(401,'login_required');
+  if(checkout && !['GET /v1/checkout/context','GET /v1/quote','POST /v1/checkout'].includes(route)
+      && !/^GET \/v1\/orders\/kb[a-f0-9]{27}$/.test(route))fail(403,'checkout_only');
   if(route==='POST /v1/auth/logout'){
     await sql(env,'DELETE FROM sessions WHERE digest=?',user.digest).run();
     return reply({ok:true},200,bearer?{}:cookie('',0));

@@ -22,7 +22,7 @@ export async function admin({env,url,request,body,reply},user){
    }
    if(resource==='batches')return reply(await list(`SELECT i.*,(SELECT count(*) FROM orders WHERE batch=i.id AND status IN ('processing','pending','reconciliation_required')) pending FROM inventory i ORDER BY id`));
    if(resource==='audit')return reply(await list('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 100'));
-   if(resource==='orders')return reply(await list(`SELECT o.order_id,o.account_id,o.email,o.kind,o.created_at,o.currency,coalesce(o.amount_minor,o.amount_idr) amount,o.status,r.status refund FROM orders o LEFT JOIN refunds r USING(order_id) WHERE o.email LIKE ? OR o.order_id LIKE ? ORDER BY o.created_at DESC LIMIT 100`,q,q));
+   if(resource==='orders')return reply(await list(`SELECT o.order_id,o.account_id,o.email,o.kind,o.created_at,o.currency,coalesce(o.amount_minor,o.amount_idr) amount,o.status,o.review_reason,r.status refund FROM orders o LEFT JOIN refunds r USING(order_id) WHERE o.email LIKE ? OR o.order_id LIKE ? ORDER BY o.created_at DESC LIMIT 100`,q,q));
    if(resource==='accounts'){
      const accounts=await list(`SELECT DISTINCT a.id,a.email FROM accounts a LEFT JOIN orders o ON a.id=o.account_id WHERE a.email LIKE ? OR o.order_id LIKE ? ORDER BY a.verified_at DESC LIMIT 20`,q,q);
      const result=[];for(const a of accounts)result.push(await access(env,{...a,kind:'web'}));return reply(result);
@@ -39,7 +39,7 @@ export async function admin({env,url,request,body,reply},user){
  }else if(resource==='accounts'){
    if(action==='reset')change=[sql(env,'DELETE FROM trials WHERE account_id=? AND completed IS NULL',id)];
    if(action==='remove')change=disconnect(env,id,body.device);
-   if(action==='resend')change=[sql(env,`INSERT INTO email_outbox(id,email,template,due) SELECT ?,email,template,0 FROM email_outbox WHERE email=(SELECT email FROM accounts WHERE id=?) AND template!='otp' ORDER BY rowid DESC LIMIT 1`,uid(),id)];
+   if(action==='resend')change=[sql(env,`INSERT INTO email_outbox(id,email,template,due) SELECT ?,email,template,0 FROM email_outbox WHERE email=(SELECT email FROM accounts WHERE id=?) AND template IN ('welcome','paid','active','renew','refund') ORDER BY rowid DESC LIMIT 1`,uid(),id)];
  }else if(resource==='orders'&&action==='reconcile'){
    await audit.run();return reply(await reconcile(env,id));
  }

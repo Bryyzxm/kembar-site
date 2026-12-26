@@ -11,13 +11,14 @@ function button(text,fn,parent=root){const b=add('button',text,parent);b.type='b
 function field(label,type='text',parent=root){const el=add('input','',add('label',label,parent));el.type=type;el.required=true;return el}
 let adminToken;
 async function request(path,body,method=body?'POST':'GET'){
- const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(adminToken&&path.startsWith('admin/')?{'X-Kembar-Admin':adminToken}:{})},body:body?JSON.stringify(body):undefined});
+ const handoff=['buy','renew','payment'].includes(page)&&sessionStorage.getItem('kembar.checkout')==='1';
+ const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(handoff?{'X-Kembar-Checkout':'1'}:{}),...(adminToken&&path.startsWith('admin/')?{'X-Kembar-Admin':adminToken}:{})},body:body?JSON.stringify(body):undefined});
  const data=await res.json();
  if(!res.ok){if(data.order_id)location.assign('/payment/status/?order_id='+data.order_id);throw Error(data.error)}
  return data;
 }
 function error(err){
- if(err.message==='login_required'||err.message==='session_expired'){location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search));return}
+ if(err.message==='login_required'||err.message==='session_expired'){sessionStorage.removeItem('kembar.checkout');location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search));return}
  const notes={invalid_code:t('Kode salah atau sudah kedaluwarsa.','Incorrect or expired code.'),resend_later:t('Coba lagi setelah 60 detik.','Try again after 60 seconds.'),sales_closed:t('Penjualan ditutup.','Sales are closed.'),quote_changed:t('Harga berubah. Muat ulang sebelum membayar.','Price changed. Reload before paying.')};
  root.querySelector('[role=alert]')?.remove();const msg=add('p',notes[err.message]||t('Permintaan belum berhasil. Coba lagi atau hubungi bantuan.','Request failed. Retry or contact support.'));msg.role='alert';
 }
@@ -56,9 +57,13 @@ function login(email=''){
 }
 async function buy(){
  const token=new URLSearchParams(location.hash.slice(1)).get('session');
- if(token){history.replaceState(null,'',location.pathname);await request('checkout/exchange',{session:token})}
- const user=await request('me'),existing=(await request('orders')).find(o=>o.kind!=='legacy'&&['pending','processing','reconciliation_required','amount_mismatch'].includes(o.status));
- if(existing)return location.replace('/payment/status/?order_id='+existing.order_id);
+ if(token){
+   history.replaceState(null,'',location.pathname+location.search);
+   await request('checkout/exchange',{session:token});
+   sessionStorage.setItem('kembar.checkout','1');
+ }
+ const user=await request('checkout/context');
+ if(user.pending)return location.replace('/payment/status/?order_id='+user.pending);
  const q=await request('quote');
  add('small',user.email);add('h1',q.kind==='renewal'?t('Perpanjang Kembar','Renew Kembar'):'Kembar');
  add('h2',q.batch===11?'Regular':'Founding Creator · Batch '+q.batch);add('h2',price(q.amount)+' IDR');
@@ -84,6 +89,7 @@ async function status(start=Date.now()){
  link(t('Lihat lisensi','View license'),'/account/');support();
 }
 async function main(){
+ if(!['buy','renew','payment','terms','refund'].includes(page))sessionStorage.removeItem('kembar.checkout');
  if(!landing){
  document.documentElement.lang=lang;localStorage.setItem('kembar.lang',lang);
  const nav=document.querySelector('nav'),foot=document.querySelector('footer');nav.firstChild.href=t('/id/','/');
@@ -147,7 +153,7 @@ async function dashboard(q=''){
    for(const d of u.devices)act(row,'Lepas '+d.name,path+'remove',{device:d.id});
  }
  add('h2','Transaksi dan refund');
- for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.refund||''));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
+ for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.review_reason||o.refund||''));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
  add('h2','Funnel');for(const f of funnel)add('p',f.event+' · '+f.count);
  add('h2','Audit');for(const log of logs)add('article',[log.created,log.actor,log.action,log.target,log.reason].join(' · '));
 }

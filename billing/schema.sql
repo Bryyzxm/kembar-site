@@ -126,3 +126,7 @@ BEGIN
  UPDATE entitlements SET expires_at=CASE WHEN expires_at=(SELECT extended FROM renewals WHERE order_id=NEW.order_id)
  THEN (SELECT previous FROM renewals WHERE order_id=NEW.order_id) ELSE strftime('%Y-%m-%dT%H:%M:%fZ',expires_at,'-365 days') END WHERE account_id=NEW.account_id;
 END;
+ALTER TABLE orders ADD COLUMN checked_at TEXT;
+ALTER TABLE orders ADD COLUMN review_reason TEXT;
+ALTER TABLE orders ADD COLUMN payment_reference TEXT;
+CREATE INDEX pending_checks ON orders(status,checked_at,deadline);

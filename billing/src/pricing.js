@@ -1,11 +1,16 @@
 import {access} from './access.js';
 import {sql,fail,uid,site,hash,session} from './accounts.js';
+// Only methods tested with a 15-minute lifetime belong in this environment's list.
+export function checkoutMethods(env){
+  const methods=(env.DOKU_METHODS_15M||'').split(',').map(value=>value.trim());
+  return methods.every(value=>/^[A-Z][A-Z0-9_]{1,63}$/.test(value))?[...new Set(methods)]:[];
+}
 export async function pricing(env){
   const batch=await sql(env,'SELECT * FROM inventory WHERE opened=1 OR sold>0 ORDER BY id DESC LIMIT 1').first()||await sql(env,'SELECT * FROM inventory WHERE id=1').first();
   const next=await sql(env,'SELECT id,idr,usd FROM inventory WHERE id=?',batch.id+1).first();
   const regular=await sql(env,'SELECT idr,usd FROM pricing_batches WHERE id=11').first();
   const available=batch.capacity===null?null:batch.capacity-batch.sold-batch.reserved;
-  return {...batch,next,regular,available,can_buy:!!batch.opened&&available!==0&&env.SALES_PAUSED!=='true'};
+  return {...batch,next,regular,available,can_buy:!!batch.opened&&available!==0&&env.SALES_PAUSED!=='true'&&env.CHECKOUT_DISABLED!=='true'&&checkoutMethods(env).length>0};
 }
 export async function quote(env,user){
   const state=await access(env,user);
@@ -26,7 +31,8 @@ export async function reserve(env,user,expected){
     sql(env,`INSERT INTO orders(order_id,rail,email,account_id,amount_idr,amount_minor,currency,kind,batch,special,created_at,deadline)
       SELECT ?,'doku',?,?,?,?, 'IDR',?,?,?,?,? FROM inventory WHERE id=?
       AND (?='renewal' OR (opened=1 AND idr=? AND (capacity IS NULL OR sold+reserved<capacity) AND NOT EXISTS(SELECT 1 FROM entitlements WHERE account_id=?)))
-      ON CONFLICT DO NOTHING RETURNING *`,id,user.email,user.id,q.amount,q.amount,q.kind,q.batch,q.special,new Date(now).toISOString(),deadline,q.batch,q.kind,q.amount,user.id),
+      AND NOT EXISTS(SELECT 1 FROM orders WHERE account_id=? AND review_reason IS NOT NULL AND status!='refunded')
+      ON CONFLICT DO NOTHING RETURNING *`,id,user.email,user.id,q.amount,q.amount,q.kind,q.batch,q.special,new Date(now).toISOString(),deadline,q.batch,q.kind,q.amount,user.id,user.id),
     sql(env,`INSERT INTO reservations SELECT order_id,batch,'held',deadline FROM orders WHERE order_id=? AND kind='purchase'`,id)]);
   if(!result.results.length)fail(409,'checkout_unavailable');
   return result.results[0];
@@ -41,6 +47,6 @@ export async function bridge({env,route,body,reply},user){
   if(route==='POST /v1/checkout/exchange'){
     const item=await sql(env,'DELETE FROM initiatives WHERE id=? AND expires>? RETURNING account_id',await hash(body.session),Date.now()).first();
     if(!item)fail(401,'session_expired');
-    return session(env,item.account_id,false,reply);
+    return session(env,item.account_id,false,reply,true);
   }
 }

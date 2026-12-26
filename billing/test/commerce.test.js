@@ -159,3 +159,78 @@ test('server-side reconciliation checks signed non-SNAP response and settles onc
  });
  await sweep(env);assert.equal(count(env.DB,'entitlements'),0);valid=true;await sweep(env);assert.equal(count(env.DB,'entitlements'),1);
 });
+test('late success after confirmed release blocks repeat checkout and requires reconciliation',async t=>{
+ const {call,notify,login,purchase,raw,env}=setup(t);raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),{order_id:id}=await purchase(web);
+ await notify(id,'EXPIRED');await notify(id);
+ assert.equal((await call('orders/'+id,null,web)).data.status,'reconciliation_required');
+ assert.equal((await pricing(env)).sold,0);
+ await call('checkout',(await call('quote',null,web)).data,web,409);
+});
+test('after a refund the account cannot resume an unused trial or get a special price',async t=>{
+ const {call,notify,login,purchase,raw}=setup(t);raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),{order_id:id}=await purchase(web);
+ await notify(id);await notify(id,'REFUNDED');
+ const state=(await call('access',null,web)).data;
+ assert.equal(state.can_create_project,false);assert.equal(state.renewal.founding_renewals_remaining,0);
+});
+test('late confirmation requires a free slot and duplicate transaction is reviewed once',async t=>{
+ const {raw,env,login,purchase,notify}=setup(t);raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const {order_id:id}=await purchase(await login(false));await notify(id,'EXPIRED');await notify(id);
+ const order=raw.prepare('SELECT * FROM orders WHERE order_id=?').get(id);
+ const payload=dokuNotification(id,{amount:149000});payload.transaction.reference_number='payment-one';
+ await settle(env,order,payload,true);assert.equal((await pricing(env)).sold,1);
+ await settle(env,order,payload);assert.equal(raw.prepare('SELECT review_reason FROM orders').get().review_reason,null);
+ payload.transaction.reference_number='payment-two';await settle(env,order,payload);await settle(env,order,payload);
+ assert.equal(count(env.DB,'audit_logs',"reason='duplicate_payment'"),1);assert.equal(count(env.DB,'entitlements'),1);
+});
+test('desktop handoff grants only temporary checkout access while preserving the normal browser session',async t=>{
+ const {call,login,raw,notify}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const desktop=await login(),web=await login(false);
+ const issue=async()=> (await call('checkout/session',{},desktop)).data.url.split('#session=')[1];
+ const token=await issue();
+ const grant=await call('checkout/exchange',{session:token},web);
+ assert.match(grant.cookie,/^__Host-kembar-checkout=/);
+ const h={cookie:web.cookie+'; '+grant.cookie,'x-kembar-checkout':'1'};
+ await call('checkout/exchange',{session:token},{},401);
+ await call('access',null,h,403);await call('devices/'+device,null,h,403,'DELETE');
+ await call('auth/refresh',{},h,403);await call('orders',null,h,403);
+ assert.equal((await call('checkout/context',null,h)).data.email,email);
+ const {order_id}= (await call('checkout',(await call('quote',null,h)).data,h)).data;
+ assert.equal((await call('checkout/context',null,h)).data.pending,order_id);
+ await notify(order_id);
+ assert.equal((await call('orders/'+order_id,null,h)).data.status,'paid');
+ assert.equal((await call('access',null,{cookie:h.cookie})).data.status,'unactivated');
+ raw.exec("UPDATE sessions SET expires=0 WHERE kind='checkout'");
+ await call('quote',null,h,401);await call('me',null,web);
+});
+test('checkout requires a reviewed method list before reserving or contacting DOKU',async t=>{
+ const {env,raw,login,purchase,gateway,call}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const user=await login(false),q=(await call('quote',null,user)).data;
+ for(const config of ['', ' ', 'VIRTUAL_ACCOUNT_BNI,*']){
+   env.DOKU_METHODS_15M=config;
+   await call('checkout',q,user,503);
+   assert.equal((await pricing(env)).can_buy,false);
+   assert.equal((await pricing(env)).reserved,0);
+   assert.equal(gateway.length,0);
+ }
+ env.DOKU_METHODS_15M='VIRTUAL_ACCOUNT_BNI, VIRTUAL_ACCOUNT_BRI';
+ const first=await purchase(user);
+ assert.deepEqual(gateway[0].payment,{payment_due_date:15,payment_method_types:['VIRTUAL_ACCOUNT_BNI','VIRTUAL_ACCOUNT_BRI']});
+ assert.equal(gateway[0].order.callback_url_result,'https://kembar.web.id/payment/status/?order_id='+first.order_id);
+ assert.equal(gateway[0].additional_info.override_notification_url,'https://billing.example/webhook/doku');
+});
+test('renewal cancels an obsolete reminder retry without dropping the receipt',async t=>{
+ const {env,raw,login,purchase,notify,call,mail}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),desktop=await login();
+ await notify((await purchase(web)).order_id);await call('activate',{device},desktop);
+ raw.prepare('UPDATE entitlements SET expires_at=?').run(new Date(Date.now()+7*day).toISOString());
+ await reminders(env);env.failMail=true;await deliver(env);
+ assert.equal(mail.filter(m=>m.subject.includes('7 hari')).length,1);
+ await notify((await purchase(web)).order_id);env.failMail=false;raw.exec('UPDATE email_outbox SET due=0');await deliver(env);
+ assert.equal(mail.filter(m=>m.subject.includes('7 hari')).length,1);
+ assert.equal(mail.filter(m=>m.subject.includes('diperpanjang')).length,1);
+});
