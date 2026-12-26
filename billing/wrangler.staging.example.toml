@@ -1,0 +1,26 @@
+name = "kembar-billing-staging"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SITE = "https://staging.kembar.web.id"
+ALLOWED_ORIGIN = "https://staging.kembar.web.id"
+DOKU_IS_PRODUCTION = "false"
+DOKU_FINISH_URL = "https://staging.kembar.web.id/payment/status/"
+DOKU_METHODS_15M = ""
+SALES_PAUSED = "true"
+CHECKOUT_DISABLED = "true"
+POLAR_ENVIRONMENT = "sandbox"
+RATE_LIMIT_PER_MIN = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kembar-staging-replace-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "INSTALLERS"
+bucket_name = "kembar-staging-replace-bucket"
+
+[triggers]
+crons = ["* * * * *"]

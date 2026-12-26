@@ -3,38 +3,28 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-# Deploy checklist:
-#   npx wrangler d1 create kembar-billing        -> paste database_id below
-#   npx wrangler d1 execute kembar-billing --remote --file=schema.sql
-#   npx wrangler secret put DOKU_CLIENT_ID
-#   npx wrangler secret put DOKU_SECRET_KEY
-#   npx wrangler secret put POLAR_ACCESS_TOKEN
-#   npx wrangler secret put POLAR_WEBHOOK_SECRET
-# Harga early-access: IDR 99.000 (DOKU) dan USD 19 / 1900 cents (Polar).
+# This file is the account billing production binding template. It is not a
+# staging or local config. Checkout remains closed while the verified 15-minute
+# DOKU method allowlist is empty. See README.md and RUNBOOK.md before use.
 PRICE_IDR = "99000"
 PLAN_NAME = "Kembar Founding Pass"
-# Days a license stays valid after payment. Empty = lifetime (no expiry).
+# Account entitlement term in days.
 LICENSE_DAYS = "365"
-# "false" uses the DOKU sandbox, "true" uses production.
+# Production bindings must be reviewed and explicitly switched before launch.
 DOKU_IS_PRODUCTION = "false"
+DOKU_METHODS_15M = ""
+SALES_PAUSED = "true"
+CHECKOUT_DISABLED = "true"
 ALLOWED_ORIGIN = "https://kembar.web.id,http://127.0.0.1:8765"
 
-# --- Polar (international rail) -------------------------------------------
-# Production org "kembar" (logged in via Polar dashboard) uses production API.
-POLAR_ENVIRONMENT = "production"
-# Polar product "Kembar Founding Pass" (private, one-time fixed):
-#   IDR price 99000 (stored by Polar as 9900000 in its minor-unit encoding)
-#   USD price 1900 cents; checkout forces currency=usd. Org default is IDR, so
-#   the product must keep an IDR price too (Polar requirement).
-POLAR_PRODUCT_ID = "8db545f7-63f6-4d95-a7d7-f10edff219b7"
-POLAR_PRICE_CENTS = "1900"
+# Polar stays disabled until a separate account and product review.
+POLAR_ENVIRONMENT = "sandbox"
+POLAR_PRODUCT_ID = ""
+POLAR_PRICE_CENTS = ""
 POLAR_CURRENCY = "usd"
-# Where Polar returns the buyer after checkout; the Worker appends ?order_id=...
-POLAR_SUCCESS_URL = "https://kembar.web.id/buy/"
+POLAR_SUCCESS_URL = "https://kembar.web.id/payment/status/"
 POLAR_RETURN_URL = "https://kembar.web.id/buy/"
-# DOKU Checkout "Back to Merchant" / result redirect (buyer returns to /buy/?order_id=...).
-DOKU_FINISH_URL = "https://kembar.web.id/buy/"
-# Per-IP requests per minute for public endpoints (checkout, lookup, validate).
+DOKU_FINISH_URL = "https://kembar.web.id/payment/status/"
 RATE_LIMIT_PER_MIN = "60"
 
 [[d1_databases]]

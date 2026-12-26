@@ -1,115 +1,79 @@
-# Runbook — rotasi secret, rollback, insiden
+# Billing operations
 
-Berlaku untuk Worker `kembar-billing`. Semua perintah dijalankan dari `billing/`. Jangan pernah
-menempelkan secret ke chat, issue, commit, atau halaman statis. Jangan deploy production tanpa
-persetujuan user.
+This runbook applies to the account based Worker in this branch. Do not run production commands as part of local verification.
 
-## Rotasi secret
+## Environment separation
 
-### DOKU Client ID & Secret Key
+Keep three environments distinct:
 
-Worker memakai Client ID + Secret Key DOKU untuk menandatangani request checkout dan
-memverifikasi signature notifikasi non-SNAP (`HMACSHA256=` atas raw body).
+- Local uses `wrangler.local.toml`, local D1 persistence, the DOKU sandbox API, and test-only secrets in ignored `.dev.vars`.
+- Remote staging uses its own Cloudflare Worker name, D1 database, R2 bucket, DOKU Sandbox credentials and notification URL. Copy `wrangler.staging.example.toml`, replace every placeholder locally, and keep sales paused with checkout disabled until an end-to-end sandbox review is complete.
+- Production uses the production account and production DOKU credentials. It must remain closed until a separate launch decision.
 
-1. Di DOKU Back Office (sandbox dulu), buat/rotate Secret Key; salin Client ID terbaru.
-2. `npx wrangler secret put DOKU_CLIENT_ID`, lalu `npx wrangler secret put DOKU_SECRET_KEY`.
-3. Kirim tes transaksi/notifikasi dari dashboard DOKU; cek log Worker tidak ada `403
-   invalid_signature` dan order tes masuk `paid`.
-4. Untuk production: ganti ke Client ID/Secret Key production, set `DOKU_IS_PRODUCTION="true"`,
-   deploy, lalu tes transaksi kecil. Catat waktu rotasi di log operasi.
-5. Jika Secret Key bocor: rotasi segera di DOKU Back Office, update secret Worker, dan audit
-   `orders`/`licenses`/`webhook_events` untuk aktivitas anomali. Signature lama otomatis ditolak
-   setelah secret diganti.
+Never point local or staging config at the production D1 ID or R2 bucket. Do not copy production secrets into Sandbox.
 
-### Polar Access Token
+## Provisioning
 
-1. Buat Organization Access Token baru di Polar dashboard dengan scope minimum `checkouts:write`.
-2. `npx wrangler secret put POLAR_ACCESS_TOKEN`.
-3. Tes `POST /api/checkout/polar` di environment yang sesuai (harus 200 + `redirect_url`).
-4. Baru cabut token lama di Polar dashboard.
-5. Jika token bocor: rotasi segera, cabut token lama, cek log Cloudflare/Polar untuk pemakaian
-   asing. Token tidak memberi akses ke secret webhook atau data lisensi D1.
+Run commands in a terminal. Do not place secret values in command history or share them in chat.
 
-### Polar Webhook Secret
+1. Create the staging Worker, D1 and R2 resources in the intended staging Cloudflare account.
+2. Apply `schema.sql` to an empty staging D1. For an existing database, export a backup and apply only migrations absent from the migration ledger.
+3. Save `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `ACCESS_SIGNING_KEY`, `RESEND_API_KEY` and `ADMIN_SECRET` as Worker secrets through Wrangler's secure prompt.
+4. Configure the DOKU Sandbox notification URL as the staging Worker `/webhook/doku` endpoint. Confirm it from the merchant integration page.
+5. Set `DOKU_METHODS_15M` to only Sandbox method identifiers whose checkout and expiry behavior have been observed. Empty is the safe setting.
+6. Confirm `SALES_PAUSED=true`, `CHECKOUT_DISABLED=true`, and no opened batch. Run a dry-run and local tests before any staging deployment.
 
-1. Di Polar dashboard, siapkan signing secret baru. Polar memakai satu secret per webhook endpoint;
-   untuk menghindari jendela gagal, buat endpoint baru dengan URL yang sama (atau rotate di jam
-   sepi), lalu segera `npx wrangler secret put POLAR_WEBHOOK_SECRET`.
-2. Kirim ulang event tes / lihat delivery log Polar; pastikan `2xx` dan tidak ada `403`.
-3. Hapus endpoint lama setelah event baru terkonfirmasi.
-4. Jika secret bocor: rotasi segera; event palsu tetap tertolak setelah secret diganti. Cek D1
-   (`webhook_events`, `orders` status `amount_mismatch`, `licenses`) untuk aktivitas anomali.
+For local development, put fixture values in the ignored `billing/.dev.vars`. Use a separate signing key and test merchant from staging. Do not use real customer data.
 
-## Rollback
+## Sandbox payment acceptance
 
-### Rollback kode Worker
+For each enabled method, create a single low-risk Sandbox order through the account checkout flow and record:
 
-```bash
-npx wrangler deployments list
-npx wrangler rollback <deployment-id>
+- checkout method displayed and selected;
+- checkout due time and resulting expiry;
+- redirect back to the Kembar payment status page;
+- signed webhook delivery and resulting order state;
+- duplicate webhook delivery behavior;
+- DOKU status check and reconciliation result for a delayed notification;
+- refund status and entitlement revocation.
+
+Do not mark a method verified from a Back Office service list alone. DOKU Sandbox and production channel availability may differ. A paid Sandbox order does not verify production credentials or production delivery.
+
+## Daily reconciliation
+
+The scheduled Worker check moves stale pending payments into reconciliation. Review orders with `processing`, `reconciliation_required`, `amount_mismatch`, or a non-empty `review_reason` against DOKU's authoritative order status and amount. Retry status checks only through the Worker flow. A late payment must not grant access until its amount, reference, order and remaining slot are verified. Record the operator decision in the admin audit log.
+
+Do not manually mark an order paid based only on the browser return URL. The signed webhook or authoritative status check is the payment evidence.
+
+## Backups, migrations and rollback
+
+Before any remote migration, export D1 to a private operator-controlled location:
+
+```sh
+npx wrangler d1 export <staging-database> --remote --output <private-backup-path>
 ```
 
-Atau deploy ulang commit sebelumnya. Rollback kode tidak menghapus lisensi di D1.
+Apply migrations in numeric order, once each. Verify account, legacy order/license, inventory and reservation counts before moving traffic. Keep the export and previous Worker deployment available through the observation window.
 
-### Kill switch Polar tanpa deploy
+For a code regression, roll back the Worker deployment after checking that the previous code understands the current schema. For bad data, stop checkout and webhook changes, restore into a separate database first, verify it, then switch the binding deliberately. Do not run destructive SQL against the active database as a rollback shortcut.
 
-- Kosongkan `POLAR_PRODUCT_ID` / `POLAR_PRICE_CENTS` / `POLAR_CURRENCY` di `wrangler.toml` lalu
-  deploy → checkout Polar 503 `polar_not_configured`; DOKU tetap jalan. Order Polar yang sudah
-  terlanjur dibuat tetap bisa diproses webhook selama baris order punya `product_id`/`amount_minor`.
-- Untuk mematikan rail DOKU sementara tanpa mengubah tunnel webhook: kosongkan `DOKU_CLIENT_ID`
-  atau `DOKU_SECRET_KEY` lalu deploy → checkout DOKU 503 `doku_not_configured` dan webhook DOKU
-  503 `gateway_not_configured`. Order yang sudah dibuat tetap bisa diproses setelah secret diisi
-  lagi (notifikasi DOKU di-retry).
-- Untuk menghentikan semua pemenuhan Polar sementara: hapus/disable webhook endpoint di dashboard
-  Polar. Polar akan retry; event yang belum diproses tetap aman karena `webhook_events.processed=0`.
-  Setelah endpoint aktif lagi, retry diproses idempoten.
+## Secret rotation
 
-### Rollback migrasi D1
+- DOKU: rotate the key in the matching Sandbox or production Back Office, update both Worker secrets, then verify a signed Sandbox checkout and notification before retiring the old key.
+- Access signing: provision a matching key pair as a coordinated server and desktop release change. Keep the private key only in Worker secret storage. Ship only the public key in the desktop package.
+- Resend: rotate the API key, update the Worker secret and verify delivery through an owned test inbox.
+- Admin: rotate the independent admin secret, update the operator's local secure store, and verify that ordinary account sessions cannot call admin routes.
 
-Ambil export sebelum migrasi:
+Never print secret values while verifying them. Check only whether a secret is present and whether a signed request succeeds.
 
-```bash
-npx wrangler d1 export kembar-billing --remote --output backup-before-polar.sql
-```
+## Release and R2
 
-Jika perlu rollback data: hentikan webhook (kill switch), restore dari export ke database
-pengganti/lokal dulu, verifikasi, baru arahkan binding. Jangan menjalankan `DROP COLUMN` langsung
-di production tanpa backup.
+Build macOS with a public Ed25519 key file and Windows with `-BillingPublicKey`. Both packages must contain `billing.pub` and the `cryptography` verifier. Use a fixture public key for packaging tests. Do not ship the signing private key.
 
-### Mencabut / memulihkan lisensi manual (operator)
+Upload an installer only after installer checksum, clean install, onboarding, export, payment, review and platform signing checks are recorded. macOS also requires notarization. Windows requires hardware installation and payment review. Write the R2 object first, then publish a manifest entry with the matching size and SHA-256 and every required check true. Verify release listing and download checksum through staging.
 
-Insiden refund/chargeback yang lolos bisa ditangani manual di D1:
+## Recovery switches
 
-```sql
--- cabut akses
-UPDATE licenses SET status = 'revoked' WHERE license_key = 'KEMBAR-....';
-UPDATE orders SET status = 'refunded' WHERE order_id = 'kembar-polar-....';
--- pulihkan setelah dispute won (hanya setelah verifikasi)
-UPDATE licenses SET status = 'active' WHERE license_key = 'KEMBAR-....';
-```
+To stop new checkout, set `CHECKOUT_DISABLED=true` and `SALES_PAUSED=true` in the target environment. Existing webhooks and reconciliation still need to process outstanding orders. Do not disable the notification endpoint to stop sales.
 
-`/v1/license/validate` membaca `licenses.status`; status selain `active` atau `expires_at` lewat
-akan mengembalikan `ok:false`.
-
-## Prosedur insiden singkat
-
-1. Identifikasi rail/event: cek `webhook_events` (rail, order_id, processed, received_at) dan
-   `orders.status` (`amount_mismatch`, `refunded`, `rejected`).
-2. Kalau secret bocor: rotasi semua secret terkait (bagian di atas), lalu cabut token lama.
-3. Kalau ada lisensi salah terbit: cabut manual, cek apakah order memang dibayar di dashboard
-   DOKU/Polar.
-4. Kalau webhook Polar gagal terus: cek delivery log Polar (status, response body), cek secret
-   dan API version endpoint harus `2026-10`; event valid yang gagal diproses dibiarkan
-   `processed=0` agar retry Polar melanjutkan.
-5. Setelah pulih: kirim satu event tes, verifikasi D1 dan `/v1/license/validate`, catat kronologi.
-
-## Status (2026-12-21)
-
-Worker `kembar-billing` sudah live di `https://kembar-billing.bryyzxm.workers.dev` dengan D1
-`kembar-billing`
-(`4e54a90d-b93b-49b4-8048-88854312aad8`), schema terpasang, dan secret `POLAR_ACCESS_TOKEN` +
-`POLAR_WEBHOOK_SECRET` tersimpan. Webhook Polar terdaftar dan signature live terverifikasi.
-Blocker tersisa: onboarding/account review Polar belum selesai (checkout masih "Payments are
-currently unavailable"), secret DOKU (`DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`) belum dipasang dan
-Worker belum di-deploy ulang dengan rail DOKU (fail-closed `doku_not_configured` sampai secret
-diisi), serta publish situs + keputusan copy/desain buy page masih menunggu user.
+Keep the current batch closed until support, refund, notification and reconciliation flows have been reviewed. No production launch or customer transaction is part of this runbook.

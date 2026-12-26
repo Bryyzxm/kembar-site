@@ -1,7 +1,6 @@
--- Kembar billing sidecar (DOKU + Polar). Fresh install, apply once:
---   npx wrangler d1 execute kembar-billing --remote --file=schema.sql
--- Existing DB with the Polar migration: no schema change is needed; DOKU orders
---   explicitly store rail='doku' in the existing columns.
+-- Kembar account billing schema for DOKU Checkout and prepared Polar support.
+-- Fresh database: apply once in the chosen local, staging, or production environment.
+-- Existing database: use the numbered migrations, never replay this fresh schema.
 
 CREATE TABLE IF NOT EXISTS orders (
   order_id    TEXT PRIMARY KEY,
