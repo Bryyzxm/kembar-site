@@ -6,7 +6,7 @@ import {day,deliver,hash} from '../src/accounts.js';
 import {pricing,quote,reserve} from '../src/pricing.js';
 import {settle,sweep} from '../src/payment.js';
 import {reminders} from '../src/lifecycle.js';
-import {dokuEnv,postDoku,dokuNotification} from './helpers/doku.js';
+import {dokuEnv,postDoku,dokuNotification,hostedResponse} from './helpers/doku.js';
 import {count} from './helpers/d1.js';
 const email='tester@example.org', device='a'.repeat(40),project='b'.repeat(32);
 const pair=generateKeyPairSync('ed25519');
@@ -17,7 +17,7 @@ function setup(t){
  const mail=[],gateway=[];
  t.mock.method(globalThis,'fetch',async(url,options)=>{
    if(url==='https://api.resend.com/emails'){mail.push(JSON.parse(options.body));return new Response(null,{status:env.failMail?503:200})}
-   if(url==='https://api-sandbox.doku.com/checkout/v1/payment'){gateway.push(JSON.parse(options.body));return Response.json({response:{payment:{url:'https://sandbox.doku.com/buy'}}})}
+   if(url==='https://api-sandbox.doku.com/checkout/v1/payment'){gateway.push(JSON.parse(options.body));return hostedResponse(JSON.parse(options.body))}
    throw Error('unexpected provider');
  });
  async function call(path,body,headers={},status=200,method=body?'POST':'GET'){
@@ -233,4 +233,77 @@ test('renewal cancels an obsolete reminder retry without dropping the receipt',a
  await notify((await purchase(web)).order_id);env.failMail=false;raw.exec('UPDATE email_outbox SET due=0');await deliver(env);
  assert.equal(mail.filter(m=>m.subject.includes('7 hari')).length,1);
  assert.equal(mail.filter(m=>m.subject.includes('diperpanjang')).length,1);
+});
+
+test('checkout expiry confirmed before channel selection releases exactly one slot',async t=>{
+ const {env,raw,login,purchase,call}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),{order_id:id}=await purchase(web);
+ const order=raw.prepare('SELECT * FROM orders WHERE order_id=?').get(id);
+ const payload={order:{invoice_number:id,amount:149000,status:'ORDER_EXPIRED'},transaction:{status:'PENDING'},channel:{id:''}};
+ await settle(env,order,payload,true);
+ assert.equal((await pricing(env)).reserved,1,'an early order-level expiry must not free a live slot');
+ raw.exec("UPDATE orders SET deadline='2000-01-01T00:00:00.000Z'");
+ const expired=raw.prepare('SELECT * FROM orders WHERE order_id=?').get(id);
+ await settle(env,expired,payload);
+ await settle(env,expired,{...payload,order:{...payload.order,amount:1}},true);
+ await settle(env,expired,{...payload,transaction:{status:'REDIRECT'}},true);
+ await settle(env,expired,{...payload,channel:{id:'VIRTUAL_ACCOUNT_BNI'}},true);
+ assert.equal((await pricing(env)).reserved,1,'a live payment channel or unconfirmed expiry must keep its slot');
+ await settle(env,expired,payload,true);
+ assert.equal((await call('orders/'+id,null,web)).data.status,'expired','confirmed abandoned checkout must close');
+ assert.equal((await pricing(env)).reserved,0);
+ assert.equal(count(env.DB,'entitlements'),0);
+ const retry=await purchase(web);assert.notEqual(retry.order_id,id);
+ await settle(env,expired,payload,true);assert.equal((await pricing(env)).reserved,1);
+});
+
+test('late payment while another order is held suppresses retries and payment links',async t=>{
+ const {env,raw,login,purchase,call,notify}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),first=await purchase(web);
+ await notify(first.order_id,'EXPIRED');const second=await purchase(web);
+ const before=(await call('orders/'+second.order_id,null,web)).data;
+ assert.ok(before.redirect_url);
+ await notify(first.order_id);
+ for(const id of [first.order_id,second.order_id]){
+   const o=(await call('orders/'+id,null,web)).data;
+   assert.equal(o.review_required,1,'buyer must see a review instead of paying twice');
+   assert.equal(o.redirect_url,null);
+ }
+ assert.equal((await call('checkout/context',null,web)).data.pending,first.order_id);
+ assert.equal(count(env.DB,'entitlements'),0);
+});
+
+test('wrong environment hosted link is withheld without losing the order',async t=>{
+ const {env,raw,login,call}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),q=(await call('quote',null,web)).data;
+ globalThis.fetch.mock.mockImplementation(async(_,opts)=>hostedResponse(JSON.parse(opts.body),{url:'https://jokul.doku.com/checkout-link-v2/test'}));
+ const o=(await call('checkout',q,web,502)).data;
+ assert.equal((await call('orders/'+o.order_id,null,web)).data.status,'reconciliation_required');
+ assert.equal((await pricing(env)).reserved,1);
+ assert.equal(count(env.DB,'entitlements'),0);
+});
+
+test('checkout confirms DOKU Jakarta expiry and allowed methods before redirect',async t=>{
+ const {env,raw,login,call,notify}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),q=(await call('quote',null,web)).data;
+ const expires=minutes=>new Date(Date.now()+(420+minutes)*60000).toISOString().replace(/\D/g,'').slice(0,14);
+ const valid={url:'https://sandbox.doku.com/checkout-link-v2/test',payment_due_date:15,payment_method_types:['VIRTUAL_ACCOUNT_BNI'],expired_date:expires(15)};
+ for(const change of [{expired_date:expires(60)},{expired_date:undefined},{expired_date:'invalid'},{payment_due_date:60},{payment_method_types:[]},{payment_method_types:['VIRTUAL_ACCOUNT_BNI','CREDIT_CARD']}]){
+   globalThis.fetch.mock.mockImplementation(async()=>Response.json({response:{payment:{...valid,...change}}}));
+   const id=(await call('checkout',q,web,502)).data.order_id;
+   assert.equal((await call('orders/'+id,null,web)).data.redirect_url,null);
+   await notify(id,'EXPIRED');
+ }
+ globalThis.fetch.mock.mockImplementation(async()=>Response.json({response:{payment:valid}}));
+ const result=(await call('checkout',q,web)).data;
+ assert.equal(result.redirect_url,valid.url);
+ const o=raw.prepare('SELECT o.deadline,r.expires FROM orders o JOIN reservations r USING(order_id) WHERE o.order_id=?').get(result.order_id);
+ assert.equal(result.deadline,o.deadline);assert.equal(o.expires,o.deadline);
+ assert.equal(Date.parse(o.deadline)%1000,0);
+ assert.equal(new Date(Date.parse(o.deadline)+7*3600000).toISOString().replace(/\D/g,'').slice(0,14),valid.expired_date);
+ assert.equal(count(env.DB,'entitlements'),0);
 });

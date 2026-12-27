@@ -92,3 +92,23 @@ Use `public/Kembar-<version>-<target>.<extension>` with lower-case hexadecimal `
 To stop new checkout, set `CHECKOUT_DISABLED=true` and `SALES_PAUSED=true` in the target environment. Existing webhooks and reconciliation still need to process outstanding orders. Do not disable the notification endpoint to stop sales.
 
 Keep the current batch closed until support, refund, notification and reconciliation flows have been reviewed. No production launch or customer transaction is part of this runbook.
+
+## Local DOKU Sandbox exercise
+
+Use the billing worktree with Node 24, Python 3, Playwright Chromium and free loopback ports 8779 and 8789. The two Sandbox modes also need a graphical display, cloudflared, a Sandbox merchant with Checkout enabled and a VA method available to that merchant. The example uses BNI as an unverified candidate. These commands never deploy a Worker or update the merchant dashboard.
+
+~~~sh
+cd ~/kembar-billing-web/billing
+export PLAYWRIGHT_BROWSERS_PATH="$HOME/kembar-billing-desktop/desktop/build/billing/browser"
+node test/sandbox.mjs --rehearse
+python3 test/configure-sandbox.py
+node test/sandbox.mjs --sandbox VIRTUAL_ACCOUNT_BNI
+node test/sandbox.mjs --sandbox-expiry VIRTUAL_ACCOUNT_BNI
+~~~
+
+- Rehearsal uses local fixtures for both DOKU and email. It checks the webhook over loopback including changed payloads and duplicate delivery. Its PASS cannot open a release gate.
+- Run the Python helper once in a private terminal. Enter only the Sandbox Client ID and Sandbox Secret Key. The helper creates an owner-only, Git-ignored file named .dev.vars.sandbox and never replaces an existing file. If you previously configured .dev.vars, the runner accepts it only with owner-only permissions and an explicit DOKU_IS_PRODUCTION=false. Never use production credentials. Keep other development secrets separate.
+- Each Sandbox run creates one disposable Rp149,000 order in Sandbox and an in-memory local database. A temporary Cloudflare Quick Tunnel exposes only an isolated POST /webhook/doku listener for that invoice. The site, login, admin and local inbox remain private. If the merchant restricts domains, use approved staging for the test. Preserve merchant restrictions.
+- For the paid case, use the hosted page to generate a Sandbox VA. Use only that VA and the matching official Sandbox simulator tab. Verify the amount before simulating payment. Return to the original checkout and wait for the Kembar callback. The runner requires the matching signed webhook, one sold slot, signed Check Status after a minute, a desktop API login on the same account, a 365-day term, a valid signed grant and one receipt. Email is simulated. No desktop installer or real mail service runs in this test.
+- The expiry case closes the hosted page without choosing a channel. It checks status 61 seconds after the provider deadline. A selected VA expiring, a delayed notification, a method switch and a provider refund each need separate evidence before release. Never retry an uncertain payment until the Sandbox order has been checked.
+- The runner closes its listener, browser and tunnel when it exits. Sandbox orders remain visible at the provider. Keep only sanitized results and the method name in test reports. Checkout URLs, keys, signing material, VA numbers, OTPs and raw provider responses stay out of logs.

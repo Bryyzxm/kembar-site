@@ -13,6 +13,10 @@ for name, source, before, after, target, expected in [
     ('trial owner','access.js','AND installation=? RETURNING completed','AND installation!=? RETURNING completed','concurrent devices','200 !== 409'),
     ('OTP attempts','accounts.js','attempts<5 AND sent>? RETURNING nonce','attempts<6 AND sent>? RETURNING nonce','OTP cooldown','200 !== 401'),
     ('renewal grace','access.js','30*day>=Date.now()','32*day>=Date.now()','expired term','149000 !== 199000'),
+    ('checkout origin','payment.js','redirect.origin!==hosted','false','wrong environment hosted','200 !== 502'),
+    ('late payment review','payment.js','AND review_required=0 THEN redirect','THEN redirect','late payment while','https://sandbox.doku.com/checkout-link-v2/test'),
+    ('checkout expiry','payment.js',"verifiedStatus && detail.status==='ORDER_EXPIRED'","false && detail.status==='ORDER_EXPIRED'",'checkout expiry confirmed','confirmed abandoned checkout must close'),
+    ('provider lifetime','payment.js','Math.abs(expires-Date.parse(order.deadline))>60000','false','confirms DOKU Jakarta','200 !== 502'),
 ]:
     with tempfile.TemporaryDirectory(dir=ROOT/'.wrangler') as copy:
         work=Path(copy)

@@ -2,10 +2,10 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {generateKeyPairSync} from 'node:crypto';
 import worker from '../../src/index.js';
-import {dokuEnv,postDoku,dokuNotification} from './doku.js';
+import {dokuEnv,postDoku,dokuNotification,hostedResponse} from './doku.js';
 
 // Test-process-only transport. The Worker has no test login route or real provider credentials.
-export async function fixture(){
+export async function fixture({origin='http://127.0.0.1:8789',gateway}={}){
  const keys=generateKeyPairSync('ed25519');
  const env=dokuEnv(undefined,{SITE:'http://127.0.0.1:8779',ALLOWED_ORIGIN:'http://127.0.0.1:8779',RESEND_API_KEY:'fixture',OTP_SECRET:crypto.randomUUID(),ADMIN_EMAIL:'owner@example.org',ADMIN_TOKEN:crypto.randomUUID(),ACCESS_SIGNING_KEY:keys.privateKey.export({type:'pkcs8',format:'der'}).toString('base64')});
  delete env.LEGACY_CHECKOUT;
@@ -15,7 +15,7 @@ export async function fixture(){
  const server=createServer(async(req,res)=>{
    try{
     const data=[];for await(const chunk of req)data.push(chunk);
-    const result=await worker.fetch(new Request('http://127.0.0.1:8789'+req.url,{method:req.method,headers:req.headers,body:data.length?Buffer.concat(data):undefined}),env);
+    const result=await worker.fetch(new Request(origin+req.url,{method:req.method,headers:req.headers,body:data.length?Buffer.concat(data):undefined}),env);
     res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
    }catch{res.writeHead(500);res.end()}
  });
@@ -25,7 +25,8 @@ export async function fixture(){
      const m=JSON.parse(options.body);if(m.subject.includes('Kode'))inbox.set(m.to[0],m.text.match(/\d{6}/)[0]);
      return Response.json({ok:true});
    }
-   if(url==='https://api-sandbox.doku.com/checkout/v1/payment')return Response.json({response:{payment:{url:'https://sandbox.doku.com/checkout'}}});
+   if(gateway)return gateway(url,options);
+   if(url==='https://api-sandbox.doku.com/checkout/v1/payment')return hostedResponse(JSON.parse(options.body));
    throw Error('unexpected provider');
  };
  return {env,raw,inbox,publicKey:keys.publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('base64'),

@@ -146,3 +146,11 @@ export async function createDokuOrder(worker, env, payload = {}) {
     restore();
   }
 }
+
+export function hostedResponse(request, overrides={}) {
+  // DOKU returns the hosted checkout expiry as a Jakarta wall-clock timestamp.
+  const expiry = new Date(Date.now() + (7 * 60 + 15) * 60000);
+  const expired_date = expiry.toISOString().replace(/\D/g,'').slice(0,14);
+  return Response.json({response:{payment:{...request.payment, expired_date,
+    url:'https://sandbox.doku.com/checkout-link-v2/test', ...overrides}}});
+}
