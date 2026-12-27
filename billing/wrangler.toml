@@ -6,21 +6,21 @@ compatibility_date = "2026-11-01"
 # This file is the account billing production binding template. It is not a
 # staging or local config. Checkout remains closed while the verified 15-minute
 # DOKU method allowlist is empty. See README.md and RUNBOOK.md before use.
-PRICE_IDR = "99000"
+SITE = "https://kembar.web.id"
+# Legacy license metadata only. Account prices come from D1 pricing_batches.
 PLAN_NAME = "Kembar Founding Pass"
-# Account entitlement term in days.
 LICENSE_DAYS = "365"
-# Production bindings must be reviewed and explicitly switched before launch.
-DOKU_IS_PRODUCTION = "false"
+# Reconciliation runs while sales are paused. Never use Sandbox with production D1.
+DOKU_IS_PRODUCTION = "true"
 DOKU_METHODS_15M = ""
 SALES_PAUSED = "true"
 CHECKOUT_DISABLED = "true"
-ALLOWED_ORIGIN = "https://kembar.web.id,http://127.0.0.1:8765"
+ALLOWED_ORIGIN = "https://kembar.web.id"
 
-# Polar stays disabled until a separate account and product review.
-POLAR_ENVIRONMENT = "sandbox"
-POLAR_PRODUCT_ID = ""
-POLAR_PRICE_CENTS = ""
+# Retain legacy USD catalog data. Never set LEGACY_CHECKOUT in deployed configs.
+POLAR_ENVIRONMENT = "production"
+POLAR_PRODUCT_ID = "8db545f7-63f6-4d95-a7d7-f10edff219b7"
+POLAR_PRICE_CENTS = "1900"
 POLAR_CURRENCY = "usd"
 POLAR_SUCCESS_URL = "https://kembar.web.id/payment/status/"
 POLAR_RETURN_URL = "https://kembar.web.id/buy/"
@@ -31,6 +31,11 @@ RATE_LIMIT_PER_MIN = "60"
 binding = "DB"
 database_name = "kembar-billing"
 database_id = "4e54a90d-b93b-49b4-8048-88854312aad8"
+
+[[r2_buckets]]
+binding = "INSTALLERS"
+# Confirm this private production bucket before any deployment.
+bucket_name = "kembar-production-installers"
 
 [triggers]
 crons = ["* * * * *"]

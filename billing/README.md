@@ -25,7 +25,7 @@ Legacy `/api/checkout/*` routes return `410 use_account_checkout` outside fixtur
 
 ## Harga dan checkout
 
-Batch awal memuat 10 slot per batch. Harga progresif dan harga reguler ditetapkan di `billing/schema.sql`. Penjualan tertutup sampai admin membuka batch, sales tidak dipause, dan konfigurasi checkout valid.
+Harga akun berasal dari `pricing_batches` di D1. `schema.sql` mengisi 10 slot batch pertama seharga Rp149.000 per pembeli dan harga reguler Rp199.000. `PRICE_IDR` hanya dibaca oleh checkout legacy dalam fixture. Penjualan tetap tertutup sampai admin membuka batch, sales kembali aktif, dan konfigurasi checkout valid.
 
 Setiap environment harus mengisi `DOKU_METHODS_15M` hanya dengan method yang telah diverifikasi mendukung expiry 15 menit di environment tersebut. Nilai kosong atau format invalid menonaktifkan checkout. Worker mengirim daftar itu sebagai `payment.payment_method_types` dan menetapkan `payment_due_date: 15`. Jangan memakai metode produksi berdasarkan asumsi atau hasil Sandbox.
 
@@ -49,11 +49,13 @@ Jangan taruh credential di Git, issue, chat, log, atau halaman web. Untuk local 
 Secret Worker yang digunakan:
 
 - `DOKU_CLIENT_ID` dan `DOKU_SECRET_KEY`
-- `ACCESS_SIGNING_KEY` dalam format PKCS8 DER base64 untuk signed offline grants
-- `RESEND_API_KEY`
-- `ADMIN_SECRET`
+- `ACCESS_SIGNING_KEY` berupa private key Ed25519 dalam format PKCS8 DER base64 untuk signed offline grants
+- `OTP_SECRET` untuk membuat OTP dan `RESEND_API_KEY` untuk mengirim email
+- `ADMIN_EMAIL` berupa alamat login huruf kecil dan `ADMIN_TOKEN` yang terpisah dari sesi login dan secret OTP
 
-Polar adalah rail persiapan dan hanya boleh diaktifkan setelah onboarding dan konfigurasi environment-nya selesai. Legacy test hanya boleh diaktifkan di fixture test.
+Config production mempertahankan ID produk Polar dan harga legacy USD 19 (1.900 sen). Checkout internasional masih tertutup. Jangan menetapkan `LEGACY_CHECKOUT` di Worker. Simpan `POLAR_WEBHOOK_SECRET` untuk notifikasi transaksi lama bila ada. `POLAR_ACCESS_TOKEN` hanya diperlukan untuk pembuatan checkout Polar legacy.
+
+`wrangler.toml` khusus production dan mengarah ke API production karena rekonsiliasi tetap berjalan saat penjualan ditutup. Gunakan `wrangler.local.toml` untuk lokal dan salinan `wrangler.staging.example.toml` untuk Sandbox. Lihat [RUNBOOK.md](RUNBOOK.md) untuk pemisahan origin dan binding R2 sebelum deploy.
 
 ## Database dan migrasi
 
@@ -72,6 +74,7 @@ Desktop release juga harus memuat public verifier key Ed25519 `billing.pub` dan 
 ```sh
 npm test
 python3 test/mutations.py
+python3 test/release_config.py  # Python 3.11+
 node_modules/.bin/wrangler deploy --dry-run --config wrangler.local.toml --outdir .wrangler/final-dry
 ```
 
