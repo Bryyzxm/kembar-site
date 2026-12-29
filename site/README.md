@@ -1,7 +1,7 @@
 # kembar landing page
 
-Static page for `kembar`, the hosted editor, two locales (English at `/`, Indonesian at `/id/`),
-with an early-access WhatsApp group link. No build step, no framework, no server.
+Static page for `kembar`, the desktop editor, two locales (English at `/`, Indonesian at `/id/`),
+with an early-access WhatsApp group link. The static pages use the billing API for pricing, accounts and available installers.
 
 Contract: `../docs/SPEC.md`.
 Brand assets and rules: `../brand/README.md`.
@@ -13,10 +13,18 @@ The page sells one product, not a repository:
 - **Product.** One long take in. It removes the retakes, captions one word at a time, and puts the
   real page on screen at the word that names it.
 - **Buyer.** Solo talking-head creators who post weekly and already pay for something.
-- **Status.** Early access, opened in small groups. No price is shown and there is no checkout, so
-  the page cannot promise either.
-- **No open-source copy.** There is no mention of a local install, a licence, a terminal or a
-  coding agent. Those belong to the repository's README, not this page.
+- **Status.** Early access opens in batches. The current price and capacity come from
+  `/v1/pricing`. Only `can_buy: true` shows the public checkout link.
+- **Installers.** The first release targets Apple Silicon on macOS 15 or later.
+  Windows 11 x64 follows separately. Each download link requires a corresponding
+  entry from `/v1/releases`. Visitors can join the waitlist while access is closed.
+- **Trial.** One free export without a watermark. The user connects their own API
+  or coding agent. Provider charges can apply during the trial.
+
+Run `node scripts/test-release-pages.mjs` from the repository root with billing's
+development dependencies and Playwright Chromium installed. The browser test uses
+local fixtures for pricing and installers. Run `node scripts/test-analytics.mjs`
+to check the landing page measurement controls.
 
 ## Interactive comparison
 

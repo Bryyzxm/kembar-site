@@ -17,8 +17,10 @@ export async function pricing(env){
 const budget=`w.max_orders>(SELECT count(*) FROM orders WHERE test_wave=w.id)
   AND w.budget_idr>=g.amount+g.gateway_fee+g.refund_fee+coalesce((SELECT sum(test_cost) FROM orders WHERE test_wave=w.id),0)`;
 async function privateQuote(env,user,state){
-  const wave=env.DOKU_PRIVATE_WAVE;
-  if(!wave||env.DOKU_IS_PRODUCTION!=='true')return;
+  const sandbox=env.BILLING_ENV==='staging' && env.DOKU_IS_PRODUCTION==='false'
+    && env.SALES_PAUSED==='true' && user.email===env.STAGING_BUYER && user.email!==env.ADMIN_EMAIL;
+  const wave=sandbox?env.STAGING_BNI_WAVE:env.DOKU_PRIVATE_WAVE;
+  if(!wave||(!sandbox && env.DOKU_IS_PRODUCTION!=='true'))return;
   const kind=state.renewal?'renewal':'purchase';
   const grants=await rows(env,`SELECT g.* FROM test_grants g JOIN test_waves w ON w.id=g.wave
     JOIN accounts a ON a.id=g.account_id WHERE a.id=? AND a.verified_at IS NOT NULL AND w.id=? AND g.kind=?
@@ -28,6 +30,7 @@ async function privateQuote(env,user,state){
     'SELECT 1 FROM entitlements JOIN orders USING(order_id) WHERE entitlements.account_id=? AND test_wave IS NOT NULL',user.id).first()))fail(409,'renewal_unavailable');
   const methods=(await availableMethods(env,kind,undefined,true)).flatMap(m=>{
     const g=grants.find(g=>g.method===m.code);
+    if(sandbox && (kind!=='purchase'||m.code!=='VIRTUAL_ACCOUNT_BNI'||g?.amount!==149000||m.minutes!==15))return [];
     if(!g||!checkoutMethods(env,kind,g.amount,true).some(v=>v.code===m.code))return [];
     const contract=JSON.parse(env.DOKU_CONTRACTS)[m.code];
     if(g.amount!==contract.min||g.gateway_fee<contract.fee)return [];
@@ -59,7 +62,7 @@ export async function reserve(env,user,expected){
   if(!method)fail(400,'invalid_method');
   const data=buyerPayload(env,user,method.code,expected.buyer,amount);
   const now=Date.now(),deadline=new Date(now+method.minutes*60000).toISOString(),id='kb'+uid().replaceAll('-','').slice(0,27);
-  const wave=q.private_test?env.DOKU_PRIVATE_WAVE:null;
+  const wave=q.private_test?(env.BILLING_ENV==='staging'?env.STAGING_BNI_WAVE:env.DOKU_PRIVATE_WAVE):null;
   const common=[id,user.email,user.id,amount,amount,q.kind,q.batch,q.special,new Date(now).toISOString(),deadline,method.code,method.minutes,method.channel];
   const source=wave?`w.id,g.amount+g.gateway_fee+g.refund_fee FROM test_grants g JOIN test_waves w ON w.id=g.wave
       WHERE w.id=? AND g.account_id=? AND g.method=? AND g.kind=? AND g.amount=? AND julianday(w.approved_until)>julianday('now') AND ${budget}

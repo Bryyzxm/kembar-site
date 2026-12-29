@@ -71,6 +71,15 @@ class ReleaseConfig(unittest.TestCase):
         self.assertEqual(v['SALES_PAUSED'], 'true')
         self.assertEqual(v['CHECKOUT_DISABLED'], 'true')
 
+    def test_production_closed(self):
+        cfg = read('wrangler.toml')
+        self.assertEqual(cfg['triggers']['crons'], ['* * * * *'])
+        self.assertEqual(cfg['routes'], [
+            {'pattern': host+'.kembar.web.id', 'custom_domain': True} for host in ('api','download')])
+        self.assertTrue(cfg['workers_dev'])
+        self.assertFalse(cfg['preview_urls'])
+        self.assertEqual(cfg['vars']['DOKU_NOTIFICATION_URL'], 'https://api.kembar.web.id/webhook/doku')
+
     def test_legacy_catalog(self):
         values = read('wrangler.toml')['vars']
         self.assertNotIn('PRICE_IDR', values)

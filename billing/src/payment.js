@@ -65,17 +65,26 @@ export async function orders({env,url,body,route,request,reply},user){
   const target='/checkout/v1/payment',requestId=uid(),time=timestamp();
   const data=JSON.stringify({order:{amount:order.amount_idr,currency:'IDR',invoice_number:id,language:body.locale==='en'?'EN':'ID',callback_url:callback,callback_url_result:callback,auto_redirect:true,line_items:order.data.line_items},payment:{payment_due_date:order.payment_minutes,payment_method_types:[order.method]},customer:order.data.customer,shipping_address:order.data.shipping_address,billing_address:order.data.billing_address,additional_info:{override_notification_url:env.DOKU_NOTIFICATION_URL||new URL(request.url).origin+'/webhook/doku'}});
   const signature=await dokuSignature({clientId:cfg.clientId,requestId,timestamp:time,target,body:data,secret:cfg.secretKey});
+  let failure='checkout_transport',rejected=false;
   try{
     const res=await fetch(dokuBase(env)+target,{method:'POST',headers:{'Client-Id':cfg.clientId,'Request-Id':requestId,'Request-Timestamp':time,Signature:signature,'Content-Type':'application/json'},body:data,redirect:'error',signal:AbortSignal.timeout(20000)});
     if(!res.ok){
-      if([400,422].includes(res.status))await sql(env,"UPDATE orders SET status='failed' WHERE order_id=? AND status='pending'",id).run();
+      // A conflict, proxy error or ambiguous 4xx may still have a payable invoice.
+      failure='checkout_http_'+res.status;
+      if([400,422].includes(res.status)){
+        const denial=await res.json().catch(()=>null);
+        rejected=typeof denial?.message==='string' && !('response' in denial)
+          && /^(?:channel inactive|invalid payment method|payment method (?:is )?(?:invalid|not supported))$/i.test(denial.message.trim());
+      }
       throw Error();
     }
+    failure='checkout_response';
     const {payment,order:echo}=(await res.json()).response;
     if(echo&&(echo.invoice_number!==id||Number(echo.amount)!==order.amount_idr||(echo.currency&&echo.currency!=='IDR'))){
       await review(env,id,'checkout_mismatch');throw Error();
     }
     const {redirect_url,deadline}=hostedCheckout(payment,order,env.DOKU_IS_PRODUCTION==='true');
+    failure='checkout_persistence';
     const [saved]=await env.DB.batch([
       sql(env,"UPDATE orders SET redirect=?,deadline=? WHERE order_id=? AND status='pending' AND NOT EXISTS(SELECT 1 FROM orders r WHERE r.account_id=orders.account_id AND r.review_reason IS NOT NULL) RETURNING order_id",redirect_url,deadline,id),
       sql(env,"UPDATE reservations SET expires=(SELECT deadline FROM orders WHERE order_id=?) WHERE order_id=? AND state='held'",id,id)
@@ -85,7 +94,8 @@ export async function orders({env,url,body,route,request,reply},user){
     return reply({order_id:id,deadline,redirect_url});
   }catch{
     await technical(env,order.method,true);
-    await sql(env,"UPDATE orders SET status='reconciliation_required' WHERE order_id=? AND status='pending'",id).run();
+    await sql(env,"UPDATE orders SET status=?,last_check=? WHERE order_id=? AND status='pending'",
+      rejected?'failed':'reconciliation_required',failure,id).run();
     return reply({order_id:id,error:'gateway_error'},502);
   }
 }
@@ -175,7 +185,8 @@ export async function reconcile(env,id){
   const res=await fetch(dokuBase(env)+target,{headers:{'Client-Id':clientId,'Request-Id':requestId,'Request-Timestamp':time,Signature:await sign(`Request-Timestamp:${time}\nRequest-Target:${target}`)},redirect:'error',signal:AbortSignal.timeout(12000)});
   // DOKU Non-SNAP GET responses omit Digest. POST notifications still sign the raw body.
   const stamp=res.headers.get('response-timestamp');
-  if(!res.ok||!stamp||!timingSafeEqual(res.headers.get('signature'),await sign(`Response-Timestamp:${stamp}\nRequest-Target:${target}`)))fail(502,'status_unverified');
+  if(!res.ok)throw Object.assign(new Error('status_unverified'),{status:502,providerStatus:res.status});
+  if(!stamp||!timingSafeEqual(res.headers.get('signature'),await sign(`Response-Timestamp:${stamp}\nRequest-Target:${target}`)))fail(502,'status_unverified');
   const body=await res.json();
   const state=await settle(env,order,body,true);
   await sql(env,`UPDATE billing_alerts SET resolved=CURRENT_TIMESTAMP WHERE order_id=? AND reason='unresolved' AND EXISTS(SELECT 1 FROM orders WHERE order_id=? AND review_reason IS NULL)`,id,id).run();
@@ -192,8 +203,10 @@ export async function sweep(env){
     ORDER BY next_check,deadline LIMIT 12) RETURNING order_id,method`,now,now,ago(1),ago(1));
   // A slow provider must not prevent the remaining due orders from being checked.
   for(let i=0;i<due.length;i+=4)await Promise.all(due.slice(i,i+4).map(async o=>{
-    try{await reconcile(env,o.order_id);await technical(env,o.method,false)}catch{
-      await sql(env,"UPDATE orders SET last_check='unverified' WHERE order_id=?",o.order_id).run();
+    try{await reconcile(env,o.order_id);await technical(env,o.method,false)}catch(error){
+      const code=error?.providerStatus;
+      const label=Number.isInteger(code)&&code>=400&&code<600?'unverified_http_'+code:'unverified';
+      await sql(env,"UPDATE orders SET last_check=? WHERE order_id=? AND confirmed_at IS NULL",label,o.order_id).run();
       await technical(env,o.method,true);
     }
   }));

@@ -30,3 +30,24 @@ for(const name of ['production','staging','local'])test(name+' environment rejec
  await assert.rejects(worker.scheduled({},env),/environment mismatch/);
  assert.deepEqual(remaining(),['future','protected'],'a crossed database must remain untouched');
 });
+
+test('production keeps only the legacy Polar webhook on workers.dev and fails closed before R2',async t=>{
+ const SITE='https://kembar.web.id',base='https://api.kembar.web.id';
+ const legacy='https://kembar-billing.bryyzxm.workers.dev';
+ const env={DB:makeD1(),SITE,ALLOWED_ORIGIN:SITE,BILLING_ENV:'production',DOKU_IS_PRODUCTION:'true',
+   MAIL_DOMAIN:'mail.kembar.web.id',DOKU_NOTIFICATION_URL:base+'/webhook/doku',POLAR_ENVIRONMENT:'production',
+   SALES_PAUSED:'true',CHECKOUT_DISABLED:'true',DOKU_PRODUCTION_VERIFIED:'',DOKU_PRIVATE_WAVE:''};
+ t.after(()=>env.DB.raw.close());
+ env.DB.raw.exec("INSERT INTO billing_environment VALUES(1,'production')");
+ const {ready}=await import('../src/environment.js');
+ assert.ok(await ready(env,new URL(legacy+'/webhook/polar')));
+ for(const path of ['/v1/pricing','/v1/auth/request-otp','/webhook/doku','/api/checkout/polar']){
+  assert.equal(await ready(env,new URL(legacy+path)),false);
+ }
+ const get=path=>worker.fetch(new Request(base+path),env);
+ assert.equal((await (await get('/v1/pricing')).json()).can_buy,false);
+ assert.deepEqual(await (await get('/v1/releases')).json(),[]);
+ assert.equal((await get('/v1/quote')).status,401);
+ assert.equal((await worker.fetch(new Request('https://download.kembar.web.id/v1/download/Kembar.zip'),env)).status,404);
+ assert.equal((await worker.fetch(new Request(base+'/api/checkout/polar',{method:'POST'}),env)).status,410);
+});

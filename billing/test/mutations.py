@@ -8,6 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 (ROOT/'.wrangler').mkdir(exist_ok=True)
 faults = [
+    ('ambiguous checkout','payment.js',"rejected?'failed':'reconciliation_required'","'failed'",'ambiguous checkout HTTP','only an explicit rejection may release the order'),
+    ('unverified status','payment.js',"'unverified_http_'+code","'unverified'",'unverified status 404','distinguish an unsigned not-found response'),
     ('early duration','access.js','early?24:168','early?168:168','owner grants','early proof must end in 24 hours'),
     ('early revoke','access.js',"revoked_at IS NULL AND expires_at>?`,...ids,now","expires_at>?`,...ids,now" ,'owner grants','trial_running'),
     ('paid precedence','access.js',"!live(e)&&e?.status!=='unactivated'","e?.status!=='unactivated'",'early access allows','early_access'),

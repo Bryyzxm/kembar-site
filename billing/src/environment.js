@@ -10,7 +10,9 @@ export async function ready(env,url){
  const name=env.BILLING_ENV;
  if(!Object.hasOwn(environments,name))return false;
  const [site,api,download,mail]=environments[name];
- if(url&&url.origin!==api&&!(url.origin===download&&url.pathname.startsWith('/v1/download/')))return false;
+ const legacyPolar = name==='production' && url?.origin==='https://kembar-billing.bryyzxm.workers.dev'
+    && url.pathname==='/webhook/polar';
+ if(url&&!legacyPolar&&url.origin!==api&&!(url.origin===download&&url.pathname.startsWith('/v1/download/')))return false;
  if(env.SITE!==site||env.ALLOWED_ORIGIN!==site||env.DOKU_IS_PRODUCTION!==String(name==='production')||
     env.POLAR_ENVIRONMENT!==(name==='production'?'production':'sandbox')||env.LEGACY_CHECKOUT)return false;
  if(name==='local'){

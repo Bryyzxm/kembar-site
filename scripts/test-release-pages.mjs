@@ -1,0 +1,96 @@
+// Run from the web root after installing billing's dev dependencies and its Chromium.
+// Serve only checked-in assets and fixtures. No server, credentials or external requests.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(new URL('../billing/package.json',import.meta.url))('playwright');
+const site=new URL('../site/',import.meta.url);
+const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'};
+const origin='http://127.0.0.1:8765';
+const batch={id:1,capacity:10,sold:0,reserved:0,available:10,idr:149000,next:{idr:159000},regular:{idr:199000},can_buy:false};
+const mac={platform:'macos',version:'0.1.6',file:'Kembar-0.1.6-macos-arm64.zip',size:950000000,
+  requirements:'Apple Silicon · macOS 15+',sha256:'a'.repeat(64),released:'2026-12-29'};
+const browser=await chromium.launch({headless:true});
+try{
+ for(const [lang,width] of [['id',390],['en',390],['id',1440],['en',1440]]){
+  const p=await browser.newPage({viewport:{width,height:850}});
+  p.setDefaultTimeout(4000);
+  let releases=[],pricing=batch;
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  await p.route('**/*',r=>{
+   const u=new URL(r.request().url());
+   if(u.origin==='http://127.0.0.1:8789'){
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type'};
+    if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
+    if(u.pathname==='/v1/me')return r.fulfill({headers,status:401,json:{error:'login_required'}});
+    const data=u.pathname==='/v1/releases'?releases:u.pathname==='/v1/pricing'?pricing:null;
+    if(data===null)return r.fulfill({headers,status:503,json:{error:'unavailable'}});
+    return r.fulfill({headers,json:data});
+   }
+   if(u.origin!==origin)return r.abort();
+   const file=u.pathname.slice(1)+(u.pathname.endsWith('/')?'index.html':'');
+   const contentType=types[file.split('.').pop()];
+   if(!contentType)return r.abort();
+   return r.fulfill({contentType,body:readFileSync(new URL(file,site))});
+  });
+  const go=async page=>{
+   await p.goto(origin+'/'+page+'?lang='+lang+'&kembar_test=1');
+   await p.locator('main').waitFor();
+  };
+  const content=()=>p.locator('main').innerText();
+  const count=selector=>p.locator('main '+selector).count();
+  const checkWidth=async page=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),page+' overflow');
+  await go('requirements/');
+  assert.match(await content(),/Apple Silicon.*macOS 15/);
+  assert.match(await content(),/Windows 11 x64/);
+  for(const [page,checks] of Object.entries({
+    installation:[/SHA-256/,/ZIP/,/Applications/,/MSI/],ai:[/API/,/trial/i],
+    privacy:[/DOKU/,/Resend/,/billing/],terms:[/365/,/offline/i],refund:[/refund/i,/OTP/],help:[/OTP/,/API key/]
+  })){
+   await go(page+'/');
+   for(const pattern of checks)assert.match(await content(),pattern);
+   await checkWidth(page);
+  }
+  assert.equal(await count('a[href^="mailto:"]'),1);
+  for(const path of [lang==='id'?'id/':'','pricing/']){
+   await go(path);await p.locator('progress').waitFor();
+   assert.match(await content(),/149\.000/);
+   assert.equal(await count('a[href^="/buy/"]'),0,'closed batch must not display checkout');
+   assert.match(await content(),/Penjualan ditutup|Sales closed/);
+   assert.match(await content(),/Kuota batch ini 10|Batch capacity 10/);
+   assert.doesNotMatch(await content(),/Download Kembar (Gratis|Free)/);
+   assert.ok(await count('a[href$="#waitlist"]'));
+   assert.ok(await count('a[href^="/download/"]'));
+   await checkWidth(path);
+  }
+  pricing={...batch,can_buy:'false'};await go('pricing/');await p.locator('progress').waitFor();
+  assert.equal(await count('a[href^="/buy/"]'),0,'only explicit boolean true may display checkout');
+  await go('download/');
+  const unavailable=lang==='id'?'Belum tersedia.':'Not yet available.';
+  await p.getByText(unavailable,{exact:true}).first().waitFor();
+  assert.equal(await p.getByText(unavailable,{exact:true}).count(),2);
+  assert.match(await content(),/Apple Silicon.*macOS 15/);
+  assert.match(await content(),/Windows 11 x64/);
+  assert.equal(await count('a[href*="/v1/download/"]'),0);
+  releases=[mac];await go('download/');
+  await p.getByText('Download macOS',{exact:true}).waitFor();
+  assert.equal(await p.getByText(unavailable,{exact:true}).count(),1);
+  assert.equal(await count('a[href*="/v1/download/"]'),1);
+  assert.equal(await p.getByText('Download macOS',{exact:true}).getAttribute('href'),'http://127.0.0.1:8789/v1/download/'+mac.file);
+  assert.match(await content(),/SHA-256 a{64}/);
+  await checkWidth('mac download');
+  releases=null;await go('download/');
+  await p.locator('[role=alert]').waitFor();
+  assert.equal(await count('a[href*="/v1/download/"]'),0);
+  assert.ok(await count('a[href$="#waitlist"]'));
+  pricing={...batch,can_buy:true,idr:152000};await go('pricing/');
+  await p.locator('a[href="/buy/"]').waitFor();assert.match(await content(),/152\.000/);
+  pricing=null;await go('pricing/');
+  await p.getByText(/Harga belum tersedia|Pricing is unavailable/).waitFor();
+  assert.equal(await count('a[href="/buy/"]'),0);
+  assert.doesNotMatch(await content(),/149\.000|152\.000/);
+  assert.deepEqual(errors,[]);
+  await p.close();console.log(lang,width,'guides, closed/open pricing, empty/Mac-only releases and offline errors passed');
+ }
+}finally{await browser.close()}

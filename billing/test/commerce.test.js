@@ -802,3 +802,48 @@ test('an alias session created before the policy cannot reopen',async t=>{
  raw.prepare('UPDATE accounts SET email=? WHERE email=?').run('other+tag@example.org',email);
  assert.equal((await call('access',null,desktop,403)).data.error,'email_alias');
 });
+
+for (const [http,body,definitive] of [
+ [400,{message:'Invoice number already exists'},false],
+ [422,{message:'invalid payment method',response:{}},false],
+ [400,null,false],
+ [422,{message:'channel inactive'},true],
+ [503,{message:'channel inactive'},false],
+]) test('ambiguous checkout HTTP '+http+' '+JSON.stringify(body)+' cannot silently free an invoice',async t=>{
+ const {env,raw,login,call}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),q=(await call('quote',null,web)).data;
+ let calls=0;
+ globalThis.fetch.mock.mockImplementation(async()=>{
+   calls++;
+   return body===null?new Response('<html>error</html>',{status:http}):Response.json(body,{status:http});
+ });
+ const payload={...q,method:q.methods[0].code};
+ const {data}=await call('checkout',payload,web,502);
+ const order=(await call('orders/'+data.order_id,null,web)).data;
+ assert.equal(order.status,definitive?'failed':'reconciliation_required','only an explicit rejection may release the order');
+ assert.equal((await pricing(env)).reserved,definitive?0:1);
+ assert.equal(order.redirect_url,null);
+ assert.equal(count(env.DB,'entitlements'),0);
+ if(!definitive)await call('checkout',payload,web,409);
+ assert.equal(calls,1);
+ assert.equal(raw.prepare('SELECT last_check FROM orders').get().last_check,'checkout_http_'+http);
+ assert.equal(data.error,'gateway_error');
+});
+
+test('unverified status 404 records only an HTTP code and holds the invoice',async t=>{
+ const {env,raw,login,purchase,call}=setup(t);
+ raw.exec('UPDATE pricing_batches SET opened=1 WHERE id=1');
+ const web=await login(false),order=await purchase(web);
+ raw.prepare('UPDATE orders SET created_at=?,deadline=?').run(new Date(Date.now()-1800000).toISOString(),new Date(Date.now()-120000).toISOString());
+ globalThis.fetch.mock.mockImplementation(async()=>Response.json({error:'not found',extra:'private details'},{status:404}));
+ await sweep(env);
+ const row=raw.prepare('SELECT * FROM orders').get();
+ assert.equal(row.last_check,'unverified_http_404','distinguish an unsigned not-found response from an expiry');
+ assert.equal(row.status,'reconciliation_required');
+ assert.equal((await pricing(env)).reserved,1);
+ assert.equal(count(env.DB,'payment_checks'),0);
+ assert.equal(count(env.DB,'entitlements'),0);
+ assert.equal(count(env.DB,'billing_alerts'),0);
+ assert.equal((await call('orders/'+order.order_id,null,web)).data.action,'wait');
+});

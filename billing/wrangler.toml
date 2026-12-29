@@ -2,6 +2,14 @@ name = "kembar-billing"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
 
+# Keep the original Polar webhook reachable during the cutover.
+workers_dev = true
+preview_urls = false
+routes = [
+  { pattern = "api.kembar.web.id", custom_domain = true },
+  { pattern = "download.kembar.web.id", custom_domain = true }
+]
+
 [vars]
 BILLING_ENV = "production"
 DOKU_CONTRACTS = "{}"
