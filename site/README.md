@@ -1,7 +1,10 @@
 # kembar landing page
 
 Static page for `kembar`, the desktop editor, two locales (English at `/`, Indonesian at `/id/`),
-with an early-access WhatsApp group link. The static pages use the billing API for pricing, accounts and available installers.
+with an early-access WhatsApp group link. The landing pages show pricing without login,
+account or installer buttons. Every waitlist CTA opens the WhatsApp group directly,
+including when pricing is unavailable. Dedicated account and download pages keep
+their existing billing API flows.
 
 Contract: `../docs/SPEC.md`.
 Brand assets and rules: `../brand/README.md`.

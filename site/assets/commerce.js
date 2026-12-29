@@ -67,6 +67,7 @@ function error(err){
  root.querySelector('[role=alert]')?.remove();const msg=add('p',notes[err.message]||t('Permintaan belum berhasil. Coba lagi atau hubungi bantuan.','Request failed. Retry or contact support.'));msg.role='alert';
 }
 const download=(paid=false)=>link(paid?'Download Kembar':t('Cek installer','Check availability'),'/download/');
+const waitlist=()=>{const a=link(t('Gabung waitlist','Join waitlist'),'https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3');a.classList.add('join-whatsapp');return a};
 const support=()=>link(t('Bantuan','Help'),'/help/');
 async function offer(){
  const p=await request('pricing'),founding=p.id<11;
@@ -87,8 +88,8 @@ async function offer(){
  add('p',t('Kamu bisa export satu video tanpa watermark saat trial. Untuk video berikutnya, kamu perlu lisensi. Renewal manual, tanpa auto-debit.','Your trial covers one watermark-free export. Further videos require a license. Renewal is manual, with no automatic charge.'));
  link(t('Biaya AI terpisah, termasuk saat trial.','AI costs are separate, including during the trial.'),'/ai/',add('p',''),false);
  if(p.can_buy===true)link(t('Beli Kembar','Buy Kembar'),'/buy/');
- else {add('small',founding&&p.sold===p.capacity?t('Batch penuh','Sold out'):t('Penjualan ditutup','Sales closed'));link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'))}
- download();
+ else {add('small',founding&&p.sold===p.capacity?t('Batch penuh','Sold out'):t('Penjualan ditutup','Sales closed'));waitlist()}
+ if(!landing)download();
 }
 function login(email='',cooldown=60){
  root.replaceChildren();add('small','KEMBAR ID');add('h1',email?t('Cek inbox kamu.','Check your inbox.'):t('Masuk ke Kembar','Sign in to Kembar'));
@@ -254,12 +255,7 @@ async function main(){
  if(landing||page==='pricing'){
    const refresh=()=>{
      if(document.hidden)return;
-     if(landing){
-       const a=document.querySelector('.account-link');
-       request('me').then(()=>{a.textContent='Dashboard';a.href='/account/?lang='+lang})
-         .catch(()=>{a.textContent=t('Masuk','Sign in');a.href='/login/?lang='+lang});
-     }
-     offer().catch(()=>{root.replaceChildren();delete root.dataset.price;add('p',t('Harga belum tersedia.','Pricing is unavailable.'));download()});
+     offer().catch(()=>{root.replaceChildren();delete root.dataset.price;add('p',t('Harga belum tersedia.','Pricing is unavailable.'));if(landing)waitlist();else download()});
    };
    addEventListener('pageshow',e=>{if(e.persisted)refresh()});document.addEventListener('visibilitychange',refresh);
    setInterval(refresh,30000);return refresh();
@@ -469,7 +465,7 @@ async function installers(){
  }
  link(t('Panduan install','Installation guide'),'/installation/');
  if(!versions||Object.keys(systems).some(os=>!versions.some(r=>r.platform===os)))
-   link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'));
+   waitlist();
 }
 function measure(event,once=''){
  try{

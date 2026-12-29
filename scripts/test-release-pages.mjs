@@ -7,6 +7,7 @@ const {chromium}=createRequire(new URL('../billing/package.json',import.meta.url
 const site=new URL('../site/',import.meta.url);
 const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'};
 const origin='http://127.0.0.1:8765';
+const whatsapp='https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3';
 const batch={id:1,capacity:10,sold:0,reserved:0,available:10,idr:149000,next:{idr:159000},regular:{idr:199000},can_buy:false};
 const mac={platform:'macos',version:'0.1.6',file:'Kembar-0.1.6-macos-arm64.zip',size:950000000,
   requirements:'Apple Silicon · macOS 15+',sha256:'a'.repeat(64),released:'2026-12-29'};
@@ -16,10 +17,11 @@ try{
   const p=await browser.newPage({viewport:{width,height:850}});
   p.setDefaultTimeout(4000);
   let releases=[],pricing=batch;
-  const errors=[];
+  const errors=[],joins=[];
   p.on('pageerror',err=>errors.push(err.message));
   await p.route('**/*',r=>{
    const u=new URL(r.request().url());
+   if(u.origin==='https://chat.whatsapp.com'){joins.push(u.href);return r.fulfill({contentType:'text/html',body:'<main>WhatsApp invite fixture</main>'})}
    if(u.origin==='http://127.0.0.1:8789'){
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type'};
     if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
@@ -60,8 +62,18 @@ try{
    assert.match(await content(),/Penjualan ditutup|Sales closed/);
    assert.match(await content(),/Kuota batch ini 10|Batch capacity 10/);
    assert.doesNotMatch(await content(),/Download Kembar (Gratis|Free)/);
-   assert.ok(await count('a[href$="#waitlist"]'));
-   assert.ok(await count('a[href^="/download/"]'));
+   const waitlist=p.getByRole('link',{name:/^(Gabung waitlist|Join waitlist)$/});
+   assert.equal(await waitlist.getAttribute('href'),whatsapp,'waitlist must open the group directly');
+   assert.equal(await waitlist.getAttribute('target'),null,'keep direct WhatsApp navigation in the same tab');
+   if(path==='pricing/')assert.ok(await count('a[href^="/download/"]'),'pricing keeps installer access');
+   else{
+    assert.equal(await p.locator('a[href^="/login/"],a[href^="/account/"]').count(),0,'landing must not expose login or account');
+    assert.equal(await count('a[href^="/download/"]'),0,'landing must not expose installer buttons');
+    assert.doesNotMatch(await content(),/Cek installer|Check availability/);
+    await waitlist.click();
+    assert.equal(p.url(),whatsapp,'join click must navigate straight to the group in this tab');
+    assert.deepEqual(joins,[whatsapp]);
+   }
    await checkWidth(path);
   }
   pricing={...batch,can_buy:'false'};await go('pricing/');await p.locator('progress').waitFor();
@@ -83,13 +95,18 @@ try{
   releases=null;await go('download/');
   await p.locator('[role=alert]').waitFor();
   assert.equal(await count('a[href*="/v1/download/"]'),0);
-  assert.ok(await count('a[href$="#waitlist"]'));
+  assert.equal(await p.getByRole('link',{name:/^(Gabung waitlist|Join waitlist)$/}).getAttribute('href'),whatsapp);
   pricing={...batch,can_buy:true,idr:152000};await go('pricing/');
   await p.locator('a[href="/buy/"]').waitFor();assert.match(await content(),/152\.000/);
   pricing=null;await go('pricing/');
   await p.getByText(/Harga belum tersedia|Pricing is unavailable/).waitFor();
   assert.equal(await count('a[href="/buy/"]'),0);
   assert.doesNotMatch(await content(),/149\.000|152\.000/);
+  await go(lang==='id'?'id/':'');
+  await p.getByText(/Harga belum tersedia|Pricing is unavailable/).waitFor();
+  assert.equal(await count('a[href^="/download/"]'),0,'offline landing must not restore installer buttons');
+  assert.equal(await p.getByRole('link',{name:/^(Gabung waitlist|Join waitlist)$/}).getAttribute('href'),whatsapp,'offline visitors can still join');
+  await checkWidth('offline landing');
   assert.deepEqual(errors,[]);
   await p.close();console.log(lang,width,'guides, closed/open pricing, empty/Mac-only releases and offline errors passed');
  }
