@@ -116,7 +116,6 @@
   const edited = one('.edited .shot');
   const videos = all('.print video');
   const asset = new URL('.', raw.src);
-  const mistake = one('.mistake');
   const hint = one('#hint');
   const transport = one('.transport');
   const rawSide = one('.raw');
@@ -153,15 +152,19 @@
     });
   }
 
-  // Frame names and original timecodes. The rail visits cuts in editorial order.
+  // Hero stills from the December 28 take and Crimson Noir edit.
   const frames = [
-    ['kembar-raw-1',25.5,text('False start','Salah ucap'),raw.alt],
-    ['kembar-raw-2',26.5,'Pause'], ['kembar-raw-3',27.5,'Retake'],
-    ['kembar-edit-1',2,'Caption'], ['kembar-edit-2',6,'Diagram'],
-    ['kembar-edit-3',12,text('Clean cut','Hasil cut')],
-    ['kembar-edit-4',16,'Timeline',edited.alt],
-    ['kembar-edit-5',22,'Audio'], ['kembar-edit-6',26,'Subtitle'],
-    ['kembar-edit-7',28,text('Chart','Grafik')], ['kembar-edit-8',32,'Kembar']
+    ['hero-20261228-raw-1',11.5,text('Raw take','Rekaman asli'),raw.alt],
+    ['hero-20261228-raw-2',26,text('Raw take','Rekaman asli')],
+    ['hero-20261228-raw-3',46,text('Raw take','Rekaman asli')],
+    ['hero-20261228-edit-1',2,text('Typography','Tipografi')],
+    ['hero-20261228-edit-2',6,'Highlight'],
+    ['hero-20261228-edit-3',11.5,'Caption',edited.alt],
+    ['hero-20261228-edit-4',18,text('Video card','Kartu video')],
+    ['hero-20261228-edit-5',22,text('Title','Judul')],
+    ['hero-20261228-edit-6',30,'Visual'],
+    ['hero-20261228-edit-7',34,'Visual'],
+    ['hero-20261228-edit-8',50,'Kembar']
   ];
   function stamp(time) {
     const tenths = Math.round(time * 10);
@@ -237,8 +240,6 @@
     transport.style.setProperty('--pos', (index + .5) / frames.length * 100 + '%');
     shot(raw,index < 3 ? index : 0);
     shot(edited,Math.max(3,index));
-    mistake.hidden = index === 2;
-    mistake.firstElementChild.textContent = index === 1 ? text('Pause · 1 s','Pause · 1 dtk') : 'Geser-geser tadi…';
   }
 
   // Shared contour keeps the two layers registered. Generate once, then only
@@ -410,7 +411,6 @@
       const start = selected === initial || onlyRaw || onlyEdit ? 0 : frames[selected][1];
       transport.classList.toggle('raw-only',onlyRaw);
       hint.hidden = true;
-      mistake.hidden = true;
       moment.textContent = text('Loading…','Memuat…');
       status.textContent = '';
       setPlaying(true);
@@ -421,7 +421,7 @@
         return;
       }
       if (request !== playRequest) return;
-      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Edit · 34 s','Edit · 34 dtk');
+      moment.textContent = onlyRaw ? text('Raw take','Rekaman asli') : text('Edit · 51.6 s','Edit · 51,6 dtk');
       active.forEach(video => {video.currentTime = start});
     }
     status.textContent = '';

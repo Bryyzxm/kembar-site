@@ -28,7 +28,7 @@ to check the landing page measurement controls.
 
 ## Interactive comparison
 
-The hero compares `kembar-raw.mp4` (70.8 s, left) and `kembar-edit.mp4` (34 s, right).
+The hero compares `hero-20261228-raw.mp4` (51.6 s, left) and `hero-20261228-edit.mp4` (51.6 s, right).
 The first view uses stills. At 680 CSS pixels and below, the interactive hero opens
 on the edit alone. Raw, Compare and Edit select the view; Reset restores the edit.
 Switching out of single-track playback restores stills. In Compare, the divider
@@ -60,13 +60,24 @@ widths, test both sliders with arrows and Home/End, and confirm the WhatsApp lin
 
 ## Where the images come from
 
-The source files are `kembar-master-cf8b903a (2).mp4` (edit) and `2026-11-20 13-31-53.mp4`
-(raw). Both web copies run at 30 fps, H.264, with faststart and no audio. The edit is
-576×1024 and the raw copy is 450×800. The player loads the selected files as blobs
-on first play so seeking works even without byte ranges. `assets/site.js` lists the eleven still times.
-Use the same order for `kembar-highlights.jpg`. Sample 25 evenly spaced frames per
-video for the playback strips. Scale the original edit to 720×1280 and crop `720:450:0:132` for the three cards
-at 6, 16 and 26 seconds, and for `kembar-timeline.mp4` from 13.9 to 18.1 seconds.
+The hero sources are the owner's December 28, 2026 take, video_20261228_170559.mp4,
+and Kembar-Crimson-Noir-Full.mp4 from the CrimsonNoir-20261228-170559 project. Both web
+copies preserve the full take at 576×1024, 30 fps, H.264/yuv420p, with faststart and no
+audio, matching the existing silent comparison. Encoding uses libx264, preset medium,
+CRF 24. Source files stay unchanged. The raw source's 90-degree display rotation is
+baked into its portrait web copy.
+
+Hero assets use the hero-20261228 prefix so earlier feature examples keep their
+original footage. The raw stills are at 11.5, 26 and 46 seconds; the edit stills are
+at 2, 6, 11.5, 18, 22, 30, 34 and 50 seconds. The hero opens on the 11.5-second caption
+frame. Keep that order in hero-20261228-highlights.jpg and assets/site.js. Each playback
+strip samples 25 evenly spaced frames from 0 through 51.53 seconds. Strip cells are
+54×96; the hero stills are 540×960. The player loads only the selected videos as blobs
+on Play, so seeking also works without byte ranges.
+
+The separate Cut, Style, Visuals and Approval examples below the hero still use the
+earlier sample: kembar-master-cf8b903a (2).mp4 (edit) and 2026-11-20 13-31-53.mp4 (raw).
+Their kembar-* assets and example timing remain independent of the hero comparison.
 
 Regenerate the share cards from the repository root:
 

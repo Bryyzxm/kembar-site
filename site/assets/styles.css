@@ -100,9 +100,9 @@ h1 em { white-space: nowrap; font-weight: 400 }
 .play svg { fill: currentColor; stroke: none; width: 19px }
 .reset svg { width: 21px; stroke-width: 2 }
 .play:hover, .reset:hover { color: #70d3ff; background: #ffffff10 }
-.track { --strip: url(kembar-highlights.jpg); --cells: 11; position: relative; flex: 1; height: 44px; display: grid; align-items: center }
-.playback .track { --strip: url(kembar-track.jpg); --cells: 25 }
-.playback.raw-only .track { --strip: url(kembar-raw-track.jpg) }
+.track { --strip: url(hero-20261228-highlights.jpg); --cells: 11; position: relative; flex: 1; height: 44px; display: grid; align-items: center }
+.playback .track { --strip: url(hero-20261228-edit-track.jpg); --cells: 25 }
+.playback.raw-only .track { --strip: url(hero-20261228-raw-track.jpg) }
 .film { height: 34px; background: var(--strip) center / 100% 100% }
 .film i { display: none }
 .playback .film { display: flex; background: none }
@@ -398,7 +398,7 @@ footer span a { text-decoration: underline }
   .opening .edge { animation: tear .5s .06s cubic-bezier(.45,0,.16,1) backwards }
   .opening .print { animation: separate .74s .08s cubic-bezier(.36, .04, .18, 1) backwards }
   .opening .edited .print::after {
-    content: ''; position: absolute; inset: 0; background: url(kembar-raw-1.jpg) center / cover;
+    content: ''; position: absolute; inset: 0; background: url(hero-20261228-raw-1.jpg) center / cover;
     animation: cut .32s .19s cubic-bezier(.45,0,.2,1) forwards;
   }
   .opening .badge, .opening .mistake, .opening #hint { animation: label-in .32s .38s var(--motion-ease) backwards }
