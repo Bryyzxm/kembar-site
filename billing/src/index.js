@@ -437,7 +437,7 @@ async function ensureLicense(env, order, nowIso) {
 
   const days = Number.parseInt(env.LICENSE_DAYS || "", 10);
   const expiresAt = Number.isInteger(days) && days > 0
-    ? new Date(Date.now() + days * 86400000).toISOString()
+    ? new Date(Date.parse(nowIso) + days * 86400000).toISOString()
     : null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const licenseKey = makeLicenseKey(crypto.getRandomValues(new Uint8Array(12)));
