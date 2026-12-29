@@ -23,6 +23,12 @@
 .shop input,.shop select {display:block;border-radius:10px;border:1px solid #839aa5;background:white;color:#071a24;padding:13px;width:100%;font:inherit;margin:8px 0 16px}
 .shop button,.shop .action,#offer .action {cursor:pointer;display:inline-block;color:white;background:#092737;border:0;border-radius:30px;padding:12px 18px;font:600 15px/1.45 system-ui;text-decoration:none;margin:10px 8px 6px 0}
 .shop button:hover,.action:hover {background:#00648a}
+#offer .waitlist-action {display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:14px 18px;margin:18px 0 0;border-radius:12px;background:#25d366;color:#04231a;font-size:16px;line-height:1.35;text-align:center;text-shadow:none;box-shadow:0 2px 5px #04231a14;translate:none;touch-action:manipulation}
+.waitlist-action>span {display:block;flex:0 1 auto;font-size:inherit;line-height:inherit}
+.waitlist-action>svg {width:22px;height:22px;flex:none;fill:currentColor;stroke:none}
+#offer .waitlist-action:hover {background:#42e17f;box-shadow:0 3px 8px #04231a22}
+#offer .waitlist-action:focus-visible {outline:3px solid #075077;outline-offset:4px}
+#offer .waitlist-action:active {background:#20bd5a;box-shadow:none}
 .shop button:disabled {opacity:.55;cursor:wait}
 .shop progress,#offer progress {width:100%;accent-color:#00759c}
 .shop article {border-top:1px solid #d4e3eb;margin-top:20px;padding-top:14px}

@@ -14,6 +14,7 @@ const date=s=>s?new Date(s).toLocaleString(lang==='en'?'en-US':'id-ID'):'—';
 function add(tag,text,parent=root){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
 function link(text,path,parent=root,primary=true){const a=add('a',text,parent);a.href=path;if(primary)a.className='action';return a}
 const actionIcons={
+ whatsapp:'M12 2.2a9.8 9.8 0 0 0-8.4 14.9L2.3 21.7l4.7-1.2A9.8 9.8 0 1 0 12 2.2Zm0 17.9a8.1 8.1 0 0 1-4.1-1.1l-.3-.2-2.8.7.8-2.7-.2-.3A8.1 8.1 0 1 1 12 20.1Zm4.5-6c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.5-.3Z',
  send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
  verify:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M8.5 11.5l2.5 2.5 4.5-5',
  edit:'M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
@@ -67,7 +68,17 @@ function error(err){
  root.querySelector('[role=alert]')?.remove();const msg=add('p',notes[err.message]||t('Permintaan belum berhasil. Coba lagi atau hubungi bantuan.','Request failed. Retry or contact support.'));msg.role='alert';
 }
 const download=(paid=false)=>link(paid?'Download Kembar':t('Cek installer','Check availability'),'/download/');
-const waitlist=()=>{const a=link(t('Gabung waitlist','Join waitlist'),'https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3');a.classList.add('join-whatsapp');return a};
+function waitlist(){
+ const a=link('','https://chat.whatsapp.com/FOxcIVLGKVr0ABbTK3qUU3');
+ a.classList.add('join-whatsapp');
+ if(!landing){a.textContent=t('Gabung waitlist','Join waitlist');return a}
+ a.classList.add('waitlist-action');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ path.setAttribute('d',actionIcons.whatsapp);svg.append(path);a.append(svg);
+ add('span',t('Gabung grup WhatsApp','Join WhatsApp group'),a);
+ return a;
+}
 const support=()=>link(t('Bantuan','Help'),'/help/');
 async function offer(){
  const p=await request('pricing'),founding=p.id<11;
