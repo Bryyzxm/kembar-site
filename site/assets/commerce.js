@@ -13,54 +13,118 @@ const price=(amount,currency='IDR')=>new Intl.NumberFormat('id-ID',{style:'curre
 const date=s=>s?new Date(s).toLocaleString(lang==='en'?'en-US':'id-ID'):'—';
 function add(tag,text,parent=root){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
 function link(text,path,parent=root,primary=true){const a=add('a',text,parent);a.href=path;if(primary)a.className='action';return a}
-function button(text,fn,parent=root){const b=add('button',text,parent);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(err){error(err)}finally{b.disabled=false}};return b}
+const actionIcons={
+ send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
+ verify:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M8.5 11.5l2.5 2.5 4.5-5',
+ edit:'M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
+ resend:'M3 10a9 9 0 1 1 1 7M3 4v6h6',
+ lock:'M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM12 14v3',
+ exit:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6',
+ grant:'M12 5v14M5 12h14',
+ extend:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 7v5l3 2',
+ revoke:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM6 6l12 12',
+ pause:'M8 5v14M16 5v14',resume:'M6 4v16l13-8Z',
+ receipt:'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6M9 13h4'
+};
+function button(text,fn,parent=root,icon,tone='secondary'){
+ const b=add('button',text,parent);
+ b.type='button';
+ if(icon){
+   b.className='k-action '+tone;
+   b.dataset.icon=icon;
+   const ns='http://www.w3.org/2000/svg';
+   const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+   svg.setAttribute('viewBox','0 0 24 24');
+   svg.setAttribute('aria-hidden','true');
+   path.setAttribute('d',actionIcons[icon]);
+   svg.append(path);b.prepend(svg);
+ }
+ b.onclick=async()=>{
+   b.disabled=true;
+   if(icon)b.setAttribute('aria-busy','true');
+   try{await fn()}catch(err){error(err)}
+   finally{b.disabled=false;if(icon)b.removeAttribute('aria-busy')}
+ };
+ return b;
+}
 function field(label,type='text',parent=root){const el=add('input','',add('label',label,parent));el.type=type;el.required=true;return el}
 let adminToken;
+const viewing=()=>['account','payment'].includes(page)&&sessionStorage.getItem('kembar.dashboard')==='1';
+const wibDay=ms=>new Date(ms+7*3600000).toISOString().slice(0,10);
+const through=end=>new Date(Date.parse(end)-1).toLocaleDateString(t('id-ID','en-GB'),{dateStyle:'long',timeZone:'Asia/Jakarta'})+' WIB';
 async function request(path,body,method=body?'POST':'GET'){
  if(!api)throw Error('unconfigured_site');
  const handoff=['buy','renew','payment'].includes(page)&&sessionStorage.getItem('kembar.checkout')==='1';
- const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(handoff?{'X-Kembar-Checkout':'1'}:{}),...(adminToken&&path.startsWith('admin/')?{'X-Kembar-Admin':adminToken}:{})},body:body?JSON.stringify(body):undefined});
+ const res=await fetch(api+'/v1/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(viewing()&&(['access','orders','auth/logout'].includes(path)||path.startsWith('orders/'))?{'X-Kembar-Dashboard':'1'}:{}),...(handoff?{'X-Kembar-Checkout':'1'}:{}),...(adminToken&&path.startsWith('admin/')?{'X-Kembar-Admin':adminToken}:{})},body:body?JSON.stringify(body):undefined});
  const data=await res.json();
  if(!res.ok){if(data.order_id)location.assign('/payment/status/?order_id='+data.order_id);throw Error(data.error)}
  return data;
 }
 function error(err){
- if(err.message==='login_required'||err.message==='session_expired'){sessionStorage.removeItem('kembar.checkout');location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search));return}
- const notes={unconfigured_site:t('Layanan akun dan pembayaran belum tersedia di alamat ini.','Account and payment services are unavailable on this site.'),invalid_code:t('Kode salah atau sudah kedaluwarsa.','Incorrect or expired code.'),resend_later:t('Coba lagi setelah 60 detik.','Try again after 60 seconds.'),sales_closed:t('Penjualan ditutup.','Sales are closed.'),quote_changed:t('Harga berubah. Muat ulang sebelum membayar.','Price changed. Reload before paying.')};
+ if(err.message==='login_required'||err.message==='session_expired'){sessionStorage.removeItem('kembar.dashboard');sessionStorage.removeItem('kembar.checkout');location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search));return}
+ const notes={email_alias:t('Pakai email utama tanpa +tag. Untuk Gmail, hapus titik dari nama akun dan pakai @gmail.com.','Use your main email without +tags. For Gmail, remove dots from the username and use @gmail.com.'),invalid_end_date:'Pilih tanggal akhir WIB hari ini atau sesudahnya.',grant_conflict:'Periksa akun terverifikasi dan tanggal grant terbaru.',capacity_conflict:'Kuota tidak boleh mengurangi kursi terjual atau reservasi, atau mengubah batch sebelumnya.',tester_required:t('Email kamu belum terdaftar untuk staging.','Your email is not on the staging tester list.'),admin_required:'Gunakan akun owner dan token admin yang valid.',invalid_buyer:t('Cek data pembeli. Gunakan nomor HP dengan awalan 628.','Check your details. Use a phone number starting with 628.'),invalid_method:t('Metode ini sudah tidak tersedia. Muat ulang untuk memilih lagi.','This method is unavailable. Reload to choose another.'),checkout_disabled:t('Checkout sedang ditutup.','Checkout is closed.'),unconfigured_site:t('Layanan akun dan pembayaran belum tersedia di alamat ini.','Account and payment services are unavailable on this site.'),invalid_code:t('Kode salah atau sudah kedaluwarsa.','Incorrect or expired code.'),resend_later:t('Coba lagi setelah 60 detik.','Try again after 60 seconds.'),sales_closed:t('Penjualan ditutup.','Sales are closed.'),quote_changed:t('Harga berubah. Muat ulang sebelum membayar.','Price changed. Reload before paying.')};
  root.querySelector('[role=alert]')?.remove();const msg=add('p',notes[err.message]||t('Permintaan belum berhasil. Coba lagi atau hubungi bantuan.','Request failed. Retry or contact support.'));msg.role='alert';
 }
-const download=()=>link(t('Download Kembar Gratis','Download Kembar Free'),'/download/');
+const download=(paid=false)=>link(paid?'Download Kembar':t('Download Kembar Gratis','Download Kembar Free'),'/download/');
 const support=()=>link(t('Bantuan','Help'),'/help/');
 async function offer(){
  const p=await request('pricing'),founding=p.id<11;
+ const snapshot=JSON.stringify(p);
+ if(root.dataset.price===snapshot)return;
+ root.dataset.price=snapshot;root.replaceChildren();
  add('small',founding?'FOUNDING CREATOR · BATCH '+String(p.id).padStart(2,'0'):'KEMBAR REGULAR');
  add(landing?'h2':'h1',price(p.idr)+t(' / tahun',' / year'));
  if(founding){
   add('p',t('Harga reguler ','Regular price ')+price(p.regular.idr));
   const bar=add('progress','');bar.max=p.capacity;bar.value=p.sold;bar.setAttribute('aria-label',t('Terjual','Sold'));
-  add('p',`${p.sold}/10 ${t('terjual','sold')} · ${p.reserved} ${t('direservasi','reserved')} · ${p.available} ${t('tersisa','left')}`);
+  add('p',`${p.sold}/${p.capacity} ${t('terjual','sold')} · ${p.reserved} ${t('direservasi','reserved')} · ${p.available} ${t('tersisa','left')}`);
   add('p',t('Harga berikutnya ','Next price ')+price(p.next.idr));
   add('p',t('Harga yang sama untuk renewal pertama hingga 30 hari setelah lisensi berakhir.','Keep this price for your first renewal through 30 days after expiry.'));
  }
  add('p',t('Semua fitur editing, unlimited project dan export tanpa watermark. Update 365 hari untuk dua perangkat.','All editing features, unlimited projects and watermark-free exports. 365 days of updates for two devices.'));
  add('p',t('Sekali bayar. Tanpa auto-debit. Biaya AI terpisah.','One payment. No auto-debit. AI costs are separate.'));
  if(p.can_buy)link(t('Beli Kembar','Buy Kembar'),'/buy/');
- else {add('small',p.sold===10?t('Batch penuh','Sold out'):t('Penjualan ditutup','Sales closed'));link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'))}
+ else {add('small',founding&&p.sold===p.capacity?t('Batch penuh','Sold out'):t('Penjualan ditutup','Sales closed'));link(t('Gabung waitlist','Join waitlist'),t('/id/#waitlist','/#waitlist'))}
  download();
 }
-function login(email=''){
+function login(email='',cooldown=60){
  root.replaceChildren();add('small','KEMBAR ID');add('h1',email?t('Cek inbox kamu.','Check your inbox.'):t('Masuk ke Kembar','Sign in to Kembar'));
  add('p',email?t('Kode berlaku 10 menit untuk ','Code valid for 10 minutes for ')+email:t('Gunakan email yang sama di laptop dan HP.','Use the same email on your laptop and phone.'));
  const input=field(email?t('Kode 6 digit','6-digit code'):'Email',email?'text':'email');input.autocomplete=email?'one-time-code':'email';if(email){input.inputMode='numeric';input.pattern='[0-9]{6}'}
+ const actions=add('div','');actions.className='auth-actions';
  const go=button(email?t('Verifikasi','Verify'):t('Kirim kode','Send code'),async()=>{
    if(!input.reportValidity())return;
-   if(!email){await request('auth/request-otp',{email:input.value});return login(input.value)}
+   if(!email){
+     const address=input.value;
+     const result=await request('auth/request-otp',{email:address});
+     return login(address,result.resend_in);
+   }
    await request('auth/verify-otp',{email,code:input.value});
    measure('login');
    const next=params.get('next')||'';location.replace(/^\/(buy|renew|account|payment\/status|admin)\//.test(next)?next:'/account/');
- });
+ },actions,email?'verify':'send','primary');
  input.onkeydown=e=>{if(e.key==='Enter')go.click()};
- if(email){button(t('Ubah email','Change email'),()=>login());const resend=button(t('Kirim ulang','Resend'),async()=>{await request('auth/request-otp',{email});login(email)});resend.disabled=true;setTimeout(()=>resend.disabled=false,60000)}
+ if(email){
+   input.focus();
+   button(t('Ubah email','Change email'),()=>login(),actions,'edit');
+   const resend=button(t('Kirim ulang','Resend'),async()=>{
+     const result=await request('auth/request-otp',{email});
+     login(email,result.resend_in);
+   },actions,'resend');
+   const timer=add('span','',resend);
+   timer.className='resend-time';timer.setAttribute('aria-live','off');
+   const readyAt=Date.now()+cooldown*1000;
+   function tick(){
+     if(!resend.isConnected)return;
+     const seconds=Math.ceil((readyAt-Date.now())/1000);
+     if(seconds<=0){timer.remove();resend.disabled=false;return}
+     resend.disabled=true;
+     timer.textContent=seconds+'s';
+     setTimeout(tick,1000);
+   }
+   tick();
+ }
 }
 async function buy(){
  const token=new URLSearchParams(location.hash.slice(1)).get('session');
@@ -73,15 +137,40 @@ async function buy(){
  if(user.pending)return location.replace('/payment/status/?order_id='+user.pending);
  const q=await request('quote');
  add('small',user.email);add('h1',q.kind==='renewal'?t('Perpanjang Kembar','Renew Kembar'):'Kembar');
- add('h2',q.batch===11?'Regular':'Founding Creator · Batch '+q.batch);add('h2',price(q.amount)+' IDR');
+ add('h2',q.private_test?t('Pembayaran uji privat','Private test payment'):q.batch===11?'Regular':'Founding Creator · Batch '+q.batch);const total=add('h2',price(q.amount)+' IDR');
  add('p',q.kind==='purchase'?t('365 hari dari aktivasi desktop pertama.','365 days from first desktop activation.'):t('Tambah 365 hari dari masa aktif terakhir atau pembayaran jika sudah berakhir.','Add 365 days from expiry or payment if already expired.'));
  if(q.special)add('p',q.kind==='renewal'?t('Harga renewal pertama diterapkan.','First renewal price applied.'):t('Harga sama untuk satu renewal dalam batas 30 hari setelah berakhir.','One renewal at this price up to 30 days after expiry.'));
- add('p',t('Harga dikunci 15 menit saat checkout dimulai. Biaya AI terpisah. Tanpa auto-debit.','Your price is held for 15 minutes at checkout. AI costs extra. No automatic charges.'));
+ const select=add('select','',add('label',t('Metode pembayaran','Payment method')));
+ select.required=true;select.name='method';
+ if(q.methods.length>1)add('option',t('Pilih metode','Choose a method'),select).value='';
+ const groups={va:'Virtual Account',qris:'QRIS',wallet:'E-wallet',card:t('Kartu','Cards'),retail:t('Minimarket','Convenience store'),paylater:'PayLater',debit:'Direct debit'};
+ for(const [category,label] of Object.entries(groups)){
+   const methods=q.methods.filter(m=>m.category===category);if(!methods.length)continue;
+   const group=add('optgroup','',select);group.label=label;
+   for(const m of methods)add('option',m.name+' · '+m.minutes+t(' menit',' min'),group).value=m.code;
+ }
+ const details=add('div','');details.setAttribute('aria-live','polite');
+ const labels={name:t('Nama lengkap','Full name'),last_name:t('Nama belakang','Last name'),phone:t('Nomor HP (628…)','Phone (628…)'),address:t('Alamat','Address'),city:t('Kota','City'),postcode:t('Kode pos','Postal code'),state:t('Provinsi','Province')};
+ const selected=()=>q.methods.find(m=>m.code===select.value);
+ function fields(){
+   details.replaceChildren();const m=selected();total.textContent=price(m?.amount??q.amount)+' IDR';if(!m)return;
+   const instructions={va:t('Transfer ke nomor Virtual Account di halaman DOKU.','Transfer to the virtual account shown by DOKU.'),qris:t('Scan kode QR di halaman DOKU.','Scan the QR code on the DOKU page.'),retail:t('Tunjukkan kode pembayaran DOKU ke kasir.','Show your DOKU payment code to the cashier.'),paylater:t('Periksa tenor dan total tagihan sebelum menyetujui.','Check the installments and total before you agree.')};
+   add('p',instructions[m.category]||t('Ikuti instruksi di DOKU untuk menyelesaikan pembayaran.','Follow the instructions on DOKU to finish paying.'),details);
+   if(m.fields.length)add('p',t('Data ini diteruskan ke DOKU untuk pembayaran ini saja.','These details go to DOKU for this payment only.'),details);
+   for(const name of m.fields){const input=field(labels[name],name==='phone'?'tel':'text',details);input.name=name;input.autocomplete='off';if(name==='postcode')input.inputMode='numeric'}
+ }
+ select.onchange=fields;fields();
+ window.addEventListener('pagehide',()=>details.querySelectorAll('input').forEach(i=>i.value=''));
+ add('p',t('Waktu bayar dimulai saat checkout. Biaya AI terpisah. Tanpa auto-debit.','Your payment window starts at checkout. AI costs extra. No automatic charges.'));
  link(t('Ketentuan','Terms'),'/terms/',root,false);add('span',' · ');link('Refund','/refund/',root,false);add('br','');
  button(t('Bayar melalui DOKU','Pay with DOKU'),async()=>{
    let order;
-   try{order=await request('checkout',{...q,locale:lang})}
+   if(!select.reportValidity())return;
+   const buyer={};for(const input of details.querySelectorAll('input')){if(!input.reportValidity())return;buyer[input.name]=input.value.trim()}
+   select.disabled=true;
+   try{order=await request('checkout',{kind:q.kind,amount:selected().amount??q.amount,batch:q.batch,method:select.value,locale:lang,buyer,private_test:!!q.private_test})}
    catch(err){
+     select.disabled=false;
      // A lost response or a second tab can leave a valid checkout in progress.
      // Read the current order before allowing another POST.
      if(!(err instanceof TypeError||err instanceof SyntaxError||['checkout_unavailable','service_error'].includes(err.message)))throw err;
@@ -92,12 +181,14 @@ async function buy(){
      if(current.pending)location.replace('/payment/status/?order_id='+encodeURIComponent(current.pending));
      return;
    }
-   measure('checkout');location.assign(order.redirect_url);
+   details.replaceChildren();if(!q.private_test)measure('checkout');location.assign(order.redirect_url);
  });
 }
+let statusTimer,changing=false;
 async function status(start=Date.now()){
+ clearTimeout(statusTimer);
  function poll(){
-   if(Date.now()-start<900000)setTimeout(()=>status(start).catch(error),5000);
+   if(Date.now()-start<Math.max(900000,(o?.payment_minutes||0)*60000))statusTimer=setTimeout(()=>status(start).catch(error),5000);
    else button(t('Cek status','Check status'),()=>status());
  }
  const id=params.get('order_id');
@@ -122,90 +213,231 @@ async function status(start=Date.now()){
  const review=t('Pembayaran sedang diperiksa','Payment under review');
  root.replaceChildren();add('small',o.order_id);add('h1',o.review_required?review:titles[o.status]||review);
  add('p',price(o.amount_minor??o.amount_idr,o.currency)+' · '+date(o.paid_at||o.created_at));
+ if(o.method_name)add('p',o.method_name);
  if(o.review_required||o.status==='amount_mismatch'){
    add('p',t('Jangan bayar lagi. Hubungi bantuan dengan nomor pesanan di atas.','Do not pay again. Contact support with the order number above.'));
    poll();
  }else if(o.status==='paid'){
    add('p',matchMedia('(max-width:650px)').matches?t('Buka email di laptop untuk mengunduh dan mengaktifkan Kembar.','Open your email on your laptop to download and activate Kembar.'):t('Kembali ke aplikasi atau download dan login dengan email yang sama.','Return to Kembar or download and sign in with the same email.'));
-   measure(o.kind==='renewal'?'renewal':'payment',o.order_id);download();button(t('Cetak bukti','Print receipt'),()=>print());
+   if(!o.private_test&&!viewing())measure(o.kind==='renewal'?'renewal':'payment',o.order_id);download(true);button(t('Cetak bukti','Print receipt'),()=>print());
  }else if(['pending','processing','reconciliation_required'].includes(o.status)){
-   add('p',t('Menunggu konfirmasi. Hindari pembayaran ulang. Reservasi hingga ','Awaiting confirmation. Do not pay twice. Reserved until ')+date(o.deadline));
+   add('p',t('Menunggu konfirmasi. Hindari pembayaran ulang. Batas bayar ','Awaiting confirmation. Do not pay twice. Payment deadline ')+date(o.deadline));
+   if(changing)add('p',t('Kamu bisa ganti metode setelah DOKU memastikan pesanan ini tidak bisa dibayar lagi.','You can change methods once DOKU confirms this order can no longer be paid.'));
+   if(!viewing()&&o.kind!=='legacy')button(t('Ganti metode','Change method'),async()=>{
+     clearTimeout(statusTimer);changing=true;
+     try{await request('checkout/change-method',{order_id:id})}
+     catch(err){if(err.message!=='not_ready'){poll();throw err}}
+     await status(start);
+   });
+   if(viewing())link(t('Masuk untuk membayar','Sign in to pay'),'/login/?next='+encodeURIComponent(location.pathname+location.search));
    if(o.status==='pending'&&o.redirect_url)link(t('Lanjutkan ke DOKU','Continue to DOKU'),o.redirect_url);
    poll();
  }else if(['failed','expired'].includes(o.status)&&['purchase','renewal'].includes(o.kind)){
    add('p',t('Kalau saldo sudah terpotong, hubungi bantuan sebelum mencoba lagi.','If you were charged, contact support before trying again.'));
-   link(t('Tinjau checkout','Review checkout'),o.kind==='renewal'?'/renew/':'/buy/');
+   if(!viewing())link(t('Tinjau checkout','Review checkout'),o.kind==='renewal'?'/renew/':'/buy/');
  }
  link(t('Lihat lisensi','View license'),'/account/');support();
 }
 async function main(){
+ if(!['account','payment'].includes(page))sessionStorage.removeItem('kembar.dashboard');
  if(!['buy','renew','payment','terms','refund'].includes(page))sessionStorage.removeItem('kembar.checkout');
  if(!landing){
  document.documentElement.lang=lang;localStorage.setItem('kembar.lang',lang);
  const nav=document.querySelector('nav'),foot=document.querySelector('footer');nav.firstChild.href=t('/id/','/');
  for(const [label,to] of [[t('Harga','Pricing'),'pricing'],['Download','download'],[t('Akun','Account'),'account']])link(label,'/'+to+'/',nav,false);
  params.set('lang',t('en','id'));link(t('EN','ID'),'?'+params,nav,false);
- for(const p of ['privacy','terms','refund','help'])link(p[0].toUpperCase()+p.slice(1),'/'+p+'/',foot,false);
+ for(const [key,label] of [['privacy',t('Privasi','Privacy')],['terms',t('Ketentuan','Terms')],['refund','Refund'],['help',t('Bantuan','Help')]])link(label,'/'+key+'/',foot,false);
  }else localStorage.setItem('kembar.lang',lang);
  root.replaceChildren();
- if(landing||page==='pricing')return offer();
+ if(landing||page==='pricing'){
+   const refresh=()=>{
+     if(document.hidden)return;
+     if(landing){
+       const a=document.querySelector('.account-link');
+       request('me').then(()=>{a.textContent='Dashboard';a.href='/account/?lang='+lang})
+         .catch(()=>{a.textContent=t('Masuk','Sign in');a.href='/login/?lang='+lang});
+     }
+     offer().catch(()=>{root.replaceChildren();delete root.dataset.price;add('p',t('Harga belum tersedia.','Pricing is unavailable.'));download()});
+   };
+   addEventListener('pageshow',e=>{if(e.persisted)refresh()});document.addEventListener('visibilitychange',refresh);
+   setInterval(refresh,30000);return refresh();
+ }
  if(['privacy','terms','refund','help','ai','requirements','installation'].includes(page))return guide();
  if(page==='login')return login();
  if(page==='buy'||page==='renew')return buy();
  if(page==='payment')return status();
  if(page==='admin')return dashboard();
  if(page==='download')return installers();
- if(page==='account')return account();
+ if(page==='account'){
+   const token=new URLSearchParams(location.hash.slice(1)).get('session');
+   if(token){
+     history.replaceState(null,'',location.pathname+location.search);
+     await request('dashboard/exchange',{session:token});
+     sessionStorage.setItem('kembar.dashboard','1');
+   }
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden)account().catch(error)});
+   return account();
+ }
 }
 window.addEventListener('DOMContentLoaded',()=>main().catch(error),{once:true});
+const accountLabels={
+ trial_available:t('1 video gratis','1 free video'),trial_running:t('Trial berjalan','Trial in progress'),
+ trial_used:t('Trial selesai','Trial complete'),active:t('Aktif','Active'),expired:t('Berakhir','Expired'),
+ revoked:t('Akses dicabut','Access revoked'),refunded:t('Dana dikembalikan','Refunded'),
+ unactivated:t('Siap diaktifkan','Ready to activate'),paid:t('Lunas','Paid'),pending:t('Menunggu pembayaran','Pending'),
+ processing:t('Diproses','Processing'),failed:t('Gagal','Failed')
+};
+const orderLabel=o=>o.review_required?t('Dalam pemeriksaan','Under review'):accountLabels[o.status]||t('Dalam pemeriksaan','Under review');
 async function account(){
- const [s,history]=await Promise.all([request('access'),request('orders')]);
- root.replaceChildren();add('small',s.email);add('h1',t('Akun saya','My account'));
- add('h2',s.batch?(s.batch===11?'Regular':'Founding Creator · Batch '+s.batch):s.plan);
- add('p',s.status.replaceAll('_',' ')+' · '+s.trial.replaceAll('_',' '));
- if(s.renewal){
-   for(const [label,when] of [[t('Pembelian','Purchased'),s.paid_at],[t('Aktivasi','Activated'),s.activated_at],[t('Berakhir','Expires'),s.expires_at]])add('p',label+' · '+date(when));
-   add('p','Renewal · '+price(s.renewal.amount,s.renewal.currency));
-   add('p',t('Sisa renewal harga founding · ','Founding renewals left · ')+s.renewal.founding_renewals_remaining);
-   if(s.expires_at&&['active','expired'].includes(s.status)&&s.renewal.currency==='IDR')link(t('Perpanjang','Renew'),'/renew/');
- }else link(t('Lihat harga','View pricing'),'/pricing/');
- download();add('h2',t('Perangkat aktif','Active devices')+' · '+s.devices_used+'/2');
- for(const d of s.devices){const row=add('article',d.name+' · '+date(d.last_seen));button(t('Nonaktifkan','Deactivate'),async()=>{if(confirm(d.name+'?')){await request('devices/'+d.id,null,'DELETE');await account()}},row)}
- add('h2',t('Riwayat pembayaran','Order history'));
- for(const order of history){const row=add('article',date(order.created_at)+' · '+price(order.amount_minor??order.amount_idr,order.currency));add('p',order.order_id+' · '+order.status,row);link(order.status==='paid'?t('Bukti','Receipt'):t('Cek status','Check status'),'/payment/status/?order_id='+encodeURIComponent(order.order_id),row)}
- support();button(t('Keluar','Sign out'),async()=>{await request('auth/logout',{});location.replace('/login/')});
+ const [s,history,versions]=await Promise.all([request('access'),request('orders'),request('releases').catch(()=>null)]);
+ const early=s.source==='early_access',restricted=viewing();
+ const plan=s.source==='admin'?t('Admin · Export tanpa batas','Admin · Unlimited exports'):early?'Early Access':s.source==='legacy'?s.plan:s.batch===11?'Regular':s.batch?'Founding Creator · Batch '+s.batch:'Trial';
+ const pending=history.find(o=>o.review_required||['pending','processing','amount_mismatch','reconciliation_required'].includes(o.status));
+ const receipt=o=>'/payment/status/?order_id='+encodeURIComponent(o.order_id);
+ root.replaceChildren();root.className='account';
+ const top=add('header','');add('small','KEMBAR ID',top);add('h1',t('Akun saya','My account'),top);
+ add('p',s.email,top);
+ button(t('Keluar','Sign out'),async()=>{await request('auth/logout',{});location.replace('/login/')},top);
+ const license=add('section','');license.className='license';
+ add('small',accountLabels[s.status]||s.status,license);add('h2',plan,license);
+ if(s.expires_at)add('p',(s.status==='expired'?t('Berakhir pada ','Expired on '):t('Berlaku sampai ','Valid through '))+(early?through(s.expires_at):date(s.expires_at)),license);
+ if(s.status==='active'){
+   add('p',t('Akses penuh di dua perangkat. Batas offline ','Full access on two devices. Offline for up to ')+(early?t('24 jam','24 hours'):t('7 hari','7 days'))+t(' sejak sync terakhir, selama akses aktif.',' after sync, within your term.'),license);
+ }else{
+   const steps={
+     trial_available:t('Download Kembar dan login dengan email ini untuk export satu video tanpa watermark.','Download Kembar and sign in with this email to export one video without a watermark.'),
+     trial_running:t('Lanjutkan project trial di perangkat asal.','Resume your trial project on the original device.'),
+     trial_used:t('Upgrade untuk membuat video berikutnya. Hasil export kamu tetap tersimpan.','Upgrade for your next video. Your export stays on your device.'),
+     unactivated:t('Login di aplikasi desktop untuk memulai masa lisensi 365 hari.','Sign in on desktop to start your 365 days.'),
+     expired:t('Perpanjang untuk melanjutkan editing. Project dan hasil export kamu tetap tersimpan.','Renew to continue editing. Your projects and exports stay on your device.')
+   };
+   add('p',steps[s.status]||t('Hubungi bantuan untuk memeriksa akses.','Contact support to check access.'),license);
+ }
+ if(early)add('p',accountLabels[s.trial],license);
+ if(s.paid_at&&!early)add('p',t('Pembelian ','Purchased ')+date(s.paid_at)+(s.activated_at?t(' · Aktivasi ',' · Activated ')+date(s.activated_at):''),license);
+ const renew=s.renewal;
+ if(renew?.expires_at&&['active','expired'].includes(renew.status)){
+   add('p',t('Renewal berikutnya ','Next renewal ')+price(renew.amount,renew.currency)+(renew.founding_renewals_remaining?t(' · Harga founding tersisa 1 kali',' · One founding renewal left'):''),license);
+ }
+ if(restricted){
+   add('p',t('Mode baca dari desktop selama 20 menit.','Read-only desktop session for 20 minutes.'),license);
+   link(t('Masuk untuk kelola akun','Sign in to manage account'),'/login/?next=/account/',license);
+ }else if(pending)link(pending.action==='continue'?t('Lanjutkan pembayaran','Resume payment'):t('Cek pembayaran','Check payment'),receipt(pending),license);
+ else if(renew?.expires_at&&['active','expired'].includes(renew.status)&&renew.currency==='IDR')link(t('Perpanjang','Renew'),'/renew/',license);
+ else if(!renew)link(t('Lihat harga upgrade','View upgrade pricing'),'/pricing/',license);
+ else if(s.status==='unactivated')link('Download Kembar','/download/',license);
+ const install=add('section','');add('h2','Kembar Desktop',install);
+ if(!versions?.length)add('p',versions?t('Installer belum tersedia.','Installers are not yet available.'):t('Cek ketersediaan installer.','Check installer availability.'),install);
+ for(const item of versions||[])link('Download '+(item.platform==='macos'?'macOS':'Windows')+' · '+item.version,downloads+'/v1/download/'+item.file,install);
+ link(t('Panduan instalasi','Installation guide'),'/installation/',install,false);
+ const devices=add('section','');add('h2',t('Perangkat aktif','Active devices')+' · '+s.devices_used+'/'+s.devices_limit,devices);
+ if(!s.devices.length)add('p',t('Belum ada perangkat yang diaktifkan.','No devices activated yet.'),devices);
+ for(const d of s.devices){
+   const row=add('article','',devices);add('strong',d.name,row);add('p',t('Sync terakhir ','Last sync ')+date(d.last_seen),row);
+   if(!restricted)button(t('Nonaktifkan','Deactivate'),async()=>{if(confirm(t('Nonaktifkan ','Deactivate ')+d.name+'?')){await request('devices/'+d.id,null,'DELETE');await account()}},row);
+ }
+ const orders=add('section','');orders.className='orders';add('h2',t('Riwayat pembayaran','Order history'),orders);
+ if(!history.length)add('p',t('Belum ada transaksi.','No orders yet.'),orders);
+ for(const o of history){
+   const row=add('article','',orders);add('strong',price(o.amount_minor??o.amount_idr,o.currency)+' · '+orderLabel(o),row);
+   add('p',[date(o.created_at),o.method_name,o.order_id].filter(Boolean).join(' · '),row);
+   link(o.action==='receipt'?t('Bukti pembayaran','Receipt'):o.action==='continue'?t('Lanjutkan pembayaran','Resume payment'):t('Cek status','Check status'),receipt(o),row,false);
+ }
+ link(t('Butuh bantuan?','Need help?'),'/help/',orders,false).className='help-link';
 }
 async function dashboard(q=''){
- await request('me');root.replaceChildren();add('small','KEMBAR ADMIN');add('h1','Overview');
- if(!adminToken){const token=field('Admin token','password');token.autocomplete='off';button('Masuk',async()=>{adminToken=token.value;try{await dashboard()}catch(e){adminToken='';await dashboard();throw e}});return}
+ await request('me');
+ function header(){
+   root.className='owner';root.replaceChildren();add('small','KEMBAR ADMIN');add('h1','Overview');
+ }
+ if(!adminToken){
+   header();
+   const token=field('Admin token','password');token.autocomplete='off';
+   const enter=button('Masuk',async()=>{
+     if(!token.reportValidity())return;
+     adminToken=token.value;
+     token.value='';
+     try{await dashboard()}catch(e){adminToken='';token.focus();throw e}
+   },root,'lock','primary');
+   token.onkeydown=e=>{if(e.key==='Enter')enter.click()};
+   return;
+ }
+ const session=adminToken;
  const get=path=>request('admin/'+path);
- const [{metrics,money},batches,users,orders,logs,funnel]=await Promise.all(['overview','batches','accounts?q='+encodeURIComponent(q),'orders?q='+encodeURIComponent(q),'audit','funnel'].map(get));
- for(const m of money)add('p',m.currency+' · Gross '+price(m.gross,m.currency)+' · Refund '+price(m.refunds,m.currency)+' · Net '+price(m.net,m.currency));
- for(const [key,n] of Object.entries(metrics))add('span',key+' '+n+' • ');
- add('p','Trial → paid '+(metrics.trials?Math.round(100*metrics.converted/metrics.trials):0)+'%');
- const act=(row,label,path,values={})=>button(label,async()=>{
-   const reason=prompt('Alasan untuk audit');if(!reason||!confirm(label+' '+path+'?'))return;
-   await request('admin/'+path,{confirm:true,reason,...(typeof values==='function'?values():values)});await dashboard(q);
- },row);
- add('h2','Founding Creator');
+ const [alerts,methods,waves,refunds,{metrics,money},batches,users,orders,logs,funnel]=await Promise.all(['alerts','methods','waves','refunds','overview','batches','accounts?q='+encodeURIComponent(q),'orders?q='+encodeURIComponent(q),'audit','funnel'].map(get));
+ if(session!==adminToken)return;
+ header();
+ const menu=add('div','');menu.className='menu';
+ const group=(id,title)=>{
+   link(title,'#'+id,menu,false);const box=add('section','');box.id=id;add('h2',title,box);return box;
+ };
+ button('Keluar dari admin',()=>{adminToken='';root.replaceChildren();return dashboard()},root,'exit');
+ const overview=group('overview','Ringkasan');
+ for(const m of money)add('p',m.currency+' · Gross '+price(m.gross,m.currency)+' · Refund '+price(m.refunds,m.currency)+' · Net '+price(m.net,m.currency),overview);
+ const tiles=add('div','',overview);tiles.className='metrics';
+ const names={accounts:'Pengguna',trials:'Trial',completed:'Trial selesai',customers:'Pembeli',converted:'Konversi',renewals:'Renewal',waiting:'Belum aktif',active:'Lisensi aktif',expiring:'Berakhir ≤30 hari',early_access:'Early Access'};
+ for(const [key,n] of Object.entries(metrics))add('strong',String(n),add('div',names[key]||key,tiles));
+ add('p','Trial → paid '+(metrics.trials?Math.round(100*metrics.converted/metrics.trials):0)+'%',overview);
+ const icons={open:'resume',close:'pause',reset:'resend',remove:'revoke',pause:'pause',resume:'resume',resend:'resend','revoke-test':'revoke','confirm-refund':'receipt',reconcile:'resend'};
+ const act=(row,label,path,values={})=>{
+   const icon=icons[path.split('/').pop()]||'edit';
+   return button(label,async()=>{
+     const input=typeof values==='function'?values():values;
+     const reason=prompt('Alasan untuk audit')?.trim();
+     const summary=Object.entries(input).map(([k,v])=>k+' '+v).join(' · ');
+     if(!reason||!confirm([label,path,summary,reason].filter(Boolean).join('\n')+'?'))return;
+     await request('admin/'+path,{confirm:true,reason,...input});await dashboard(q);
+   },row,icon,icon==='revoke'?'danger':'secondary');
+ };
+ const customers=group('customers','Pelanggan');
+ const search=field('Email atau nomor pesanan','search',customers);search.value=q;
+ const find=button('Cari',()=>dashboard(search.value.trim()),customers,'search','primary');
+ search.onkeydown=e=>{if(e.key==='Enter')find.click()};
+ if(!users.length)add('p','Tidak ada akun yang cocok.',customers);
+ for(const u of users){
+   const row=add('article','',customers),path='accounts/'+u.account_id+'/';
+   add('strong',u.email,row);
+   add('p',[u.source==='early_access'?'Early Access':u.plan.replaceAll('_',' '),accountLabels[u.status]||u.status,u.source!=='trial'&&accountLabels[u.trial],u.source!=='early_access'&&u.expires_at&&date(u.expires_at)].filter(Boolean).join(' · '),row);
+   if(u.early_access_until)add('p','Early Access sampai '+through(u.early_access_until),row);
+   const form=add('details','',row);add('summary','Kelola lisensi dan perangkat',form);
+   const end=field('Hari terakhir Early Access (WIB)','date',form);
+   end.min=wibDay(u.early_access_until?Date.parse(u.early_access_until):Date.now());
+   const reason=field('Alasan untuk audit','text',form);reason.maxLength=300;
+   function grantButton(action,label){
+     button(label,async()=>{
+       if(action!=='revoke'&&!end.reportValidity())return;
+       reason.value=reason.value.trim();if(!reason.reportValidity())return;
+       const until=action==='revoke'?' pada sync berikutnya':' sampai akhir '+end.value+' WIB';
+       if(!confirm(label+' untuk '+u.email+until+'?'))return;
+       await request('admin/'+path+action,{reason:reason.value,end_date:end.value,confirm:true});
+       await dashboard(q);
+     },form,action,action==='revoke'?'danger':'primary');
+   }
+   if(u.early_access_until){grantButton('extend','Perpanjang Early Access');grantButton('revoke','Cabut Early Access')}
+   else grantButton('grant','Berikan Early Access');
+   if(u.trial==='trial_running')act(form,'Reset trial',path+'reset');
+   act(form,'Kirim ulang email terakhir',path+'resend');
+   for(const d of u.devices)act(form,'Lepas '+d.name,path+'remove',{device:d.id});
+   button('Lihat transaksi',async()=>{await dashboard(u.email);document.getElementById('payments').scrollIntoView()},form,'receipt');
+ }
+ group('methods','Metode pembayaran');
+ for(const a of alerts)add('article',[a.order_id,a.method,a.reason,a.status].join(' · '));
+ for(const m of methods){const row=add('article','');add('div',m.method+(m.paused?' · Pause':'')+' · '+m.sales+' penjualan · '+m.failures+' error',row);act(row,m.paused?'Lanjutkan':'Pause','methods/'+m.method+'/'+(m.paused?'resume':'pause'))}
+ for(const w of waves)add('article',w.id+' · Uji privat · '+w.used+'/'+w.max_orders+' · '+price(w.committed)+' / '+price(w.budget_idr));
+ group('batches','Harga dan batch');
  for(const b of batches){
    const row=add('article',(b.id===11?'Regular':'Batch '+b.id)+' · '+price(b.idr)+' / '+price(b.usd,'USD')+' · '+(b.opened?'Dibuka':'Ditutup'));
    add('p',`${b.sold}/${b.capacity||'∞'} terjual · ${b.reserved} reservasi · ${b.pending} pending`,row);
    const path='batches/'+b.id+'/';
-   if(b.opened)act(row,'Tutup',path+'close');else if(b.sold!==b.capacity&&(b.id===1||batches[b.id-2].sold===10))act(row,'Buka',path+'open');
+   if(b.opened)act(row,'Tutup',path+'close');else if(b.sold!==b.capacity&&(b.id===1||batches[b.id-2].sold===batches[b.id-2].capacity))act(row,'Buka',path+'open');
+   if(b.id<11)act(row,'Ubah kuota',path+'capacity',()=>({capacity:Number(prompt('Kuota baru',b.capacity))}));
    act(row,'Ubah harga',path+'price',()=>({idr:Number(prompt('IDR',b.idr)),usd:Number(prompt('USD cents',b.usd))}));
  }
- add('h2','Pelanggan');const search=field('Email atau nomor pesanan');search.value=q;button('Cari',()=>dashboard(search.value));
- for(const u of users){const row=add('article',u.email+' · '+u.status+' · '+u.trial);const path='accounts/'+u.account_id+'/';
-   add('p',date(u.activated_at)+' → '+date(u.expires_at),row);
-   if(u.trial==='trial_running')act(row,'Reset trial',path+'reset');
-   act(row,'Kirim ulang email terakhir',path+'resend');
-   for(const d of u.devices)act(row,'Lepas '+d.name,path+'remove',{device:d.id});
- }
- add('h2','Transaksi dan refund');
- for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.review_reason||o.refund||''));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
+ group('payments','Transaksi dan refund');
+ for(const o of orders){const row=add('article',o.order_id+' · '+o.email+' · '+price(o.amount,o.currency)+' · '+o.status+' '+(o.review_reason||o.refund||''));add('p',[o.method,o.test_wave&&'Uji privat '+o.test_wave,o.last_check,o.settlement,o.confirmed_at||o.check_attempts+' cek'].filter(Boolean).join(' · '),row);if(o.test_wave&&o.kind==='purchase')act(row,'Cabut akses uji','orders/'+o.order_id+'/revoke-test');if(o.status==='paid'&&o.kind!=='legacy')act(row,'Catat refund penuh','orders/'+o.order_id+'/confirm-refund',()=>({reference:prompt('Referensi refund terkonfirmasi dari DOKU'),amount:Number(prompt('Nominal refund IDR'))}));if(o.paid_at)act(row,'Cocokkan settlement','orders/'+o.order_id+'/settlement',()=>({outcome:prompt('matched / mismatch',o.settlement||'matched')}));if(o.kind!=='legacy')act(row,'Rekonsiliasi','orders/'+o.order_id+'/reconcile')}
+ for(const r of refunds)add('article',[r.order_id,r.event,price(r.amount),date(r.created)].join(' · '));
  add('h2','Funnel');for(const f of funnel)add('p',f.event+' · '+f.count);
- add('h2','Audit');for(const log of logs)add('article',[log.created,log.actor,log.action,log.target,log.reason].join(' · '));
+ group('audit','Audit');for(const log of logs)add('article',[log.created,log.actor,log.action,log.target,log.reason].join(' · '));
 }
 async function installers(){
  add('small','KEMBAR DESKTOP');add('h1','Download Kembar');
@@ -224,7 +456,7 @@ async function installers(){
 function measure(event,once=''){
  try{
   const consent=JSON.parse(localStorage.getItem('kembar.measurement.v1'));
-  if(!api||!consent?.visitor||consent.revoked||sessionStorage.getItem(event+once))return;
+  if(params.has('kembar_test')||navigator.webdriver||/(?:^|;\s*)kembar_test=1(?:;|$)/.test(document.cookie)||!api||!consent?.visitor||consent.revoked||sessionStorage.getItem(event+once))return;
   sessionStorage.setItem(event+once,'1');
   fetch(api+'/v1/measure',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,event})}).catch(()=>{});
  }catch{/* Storage may be disabled. */}
@@ -242,7 +474,7 @@ function guide(){
  const docs={
  privacy:['Privacy',t('Kami menyimpan email terverifikasi, sesi, ID instalasi acak, ID trial, status akses dan riwayat transaksi untuk menyediakan layanan. DOKU memproses pembayaran dan Resend mengirim email. Footage, project, transkrip, API key, percakapan AI dan hasil render tidak dikirim ke server billing. Provider AI pilihan kamu memproses data sesuai pengaturannya. Pengukuran funnel opsional. Hubungi bantuan untuk permintaan data atau penutupan akun.','We store your verified email, sessions, random installation and trial IDs, access and transaction records to provide the service. DOKU processes payments and Resend sends email. Footage, projects, transcripts, API keys, AI chats and renders stay off the billing server. Your chosen AI provider processes data under its own settings. Funnel measurement is optional. Contact support about data or closing an account.')],
  terms:[t('Ketentuan penggunaan','Terms of service'),t('Satu akun untuk dua perangkat pribadi. Satu export trial gratis tanpa watermark. Lisensi berlaku 365 hari sejak aktivasi pertama, mencakup update dan penggunaan offline hingga tujuh hari sejak validasi terakhir selama lisensi aktif. Renewal manual. Harga founding berlaku sekali untuk renewal pertama sampai 30 hari setelah berakhir. Biaya AI ditanggung pengguna. Gunakan materi yang kamu punya izin untuk edit.','One account covers two personal devices. One watermark-free trial export. A license includes updates for 365 days from first activation. Offline access lasts up to seven days after validation within the term. Renew manually. Founding pricing applies once, through 30 days after expiry. You cover AI costs. Use media you have permission to edit.')],
- refund:[t('Draft kebijakan refund','Draft refund policy'),t('Usulan untuk review pemilik sebelum publikasi. Jangka waktu sukarela 14 hari sejak pembayaran masih menunggu persetujuan. Untuk pembayaran ganda atau masalah akses, hubungi bantuan dengan nomor pesanan. Jangan kirim OTP, API key, atau data kartu.','For owner review before publication. A voluntary 14-day window from payment is proposed and awaits approval. For duplicate payments or access issues, contact support with your order number. Never send OTPs, API keys or card details.')],
+ refund:[t('Kebijakan refund','Refund policy'),t('Kamu bisa meminta refund untuk pembayaran ganda, kesalahan penagihan, atau masalah akses yang gagal kami selesaikan. Hubungi bantuan dengan nomor pesanan. Kami akan memeriksa transaksi dan memberi kabar tentang hasilnya. Refund penuh membatalkan akses atau perpanjangan terkait. Hak konsumen yang berlaku tetap dilindungi. Jangan kirim OTP, API key, atau data kartu.','You can request a refund for a duplicate payment, billing error, or access problem we could not resolve. Contact support with your order number. We will check the transaction and tell you the outcome. A full refund cancels the related access or renewal. Your statutory consumer rights remain in place. Never send OTPs, API keys or card details.')],
  ai:[t('Koneksi AI','Connect AI'),t('Buka Pengaturan → Koneksi AI. Pilih coding agent yang sudah login atau provider API kamu. Simpan credential di perangkat dan tes koneksi sebelum import.','Open Settings → AI connections. Select a signed-in coding agent or your API provider. Save credentials on the device and test before importing.')],
  requirements:[t('Persyaratan sistem','System requirements'),t('Lihat versi OS, arsitektur, dan ukuran installer untuk setiap build yang tersedia di halaman download. Siapkan ruang tambahan untuk footage dan file render. Internet diperlukan untuk login dan aktivasi.','See the download page for supported operating systems, architecture and installer size for each available build. Allow extra space for footage and renders. Login and activation require internet.')],
  installation:[t('Panduan instalasi','Installation guide'),t('Pilih build yang sesuai di halaman download. Cocokkan SHA-256, buka installer yang sudah ditandatangani, lalu ikuti petunjuk sistem. Login dengan email pembelian dan hubungkan AI. Jika ada peringatan keamanan, hentikan instalasi dan hubungi bantuan.','Choose your build on Downloads. Check SHA-256, open the signed installer and follow the system prompts. Sign in with the purchase email and connect AI. Stop and contact support if a security warning appears.')],

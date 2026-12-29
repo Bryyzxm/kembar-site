@@ -1,14 +1,19 @@
 name = "kembar-billing-local"
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2026-11-01"
 [dev]
 port = 8789
 [vars]
+BILLING_ENV = "local"
+DOKU_CONTRACTS = "{}"
+DOKU_PRIVATE_WAVE = ""
 SITE = "http://127.0.0.1:8779"
 ALLOWED_ORIGIN = "http://127.0.0.1:8779"
 DOKU_IS_PRODUCTION = "false"
 POLAR_ENVIRONMENT = "sandbox"
 DOKU_METHODS_15M = ""
+DOKU_LONG_METHODS = ""
+DOKU_PRODUCTION_VERIFIED = ""
 SALES_PAUSED = "true"
 CHECKOUT_DISABLED = "true"
 [[d1_databases]]

@@ -22,13 +22,18 @@ class ReleaseConfig(unittest.TestCase):
             with self.subTest(worker=config['name']):
                 live = config is production
                 values = config['vars']
+                self.assertEqual(config['main'],'src/worker.js')
+                self.assertEqual(values['BILLING_ENV'],'production' if live else 'local' if config is local else 'staging')
+                self.assertEqual(values['DOKU_CONTRACTS'],'{}')
+                self.assertEqual(values['DOKU_PRIVATE_WAVE'],'')
                 self.assertEqual(values['SITE'], site)
                 self.assertEqual(values['ALLOWED_ORIGIN'], site)
                 self.assertEqual(values['DOKU_IS_PRODUCTION'], 'true' if live else 'false')
                 self.assertEqual(values['POLAR_ENVIRONMENT'], 'production' if live else 'sandbox')
                 self.assertEqual(values['SALES_PAUSED'], 'true')
                 self.assertEqual(values['CHECKOUT_DISABLED'], 'true')
-                self.assertEqual(values['DOKU_METHODS_15M'], '')
+                for name in ['DOKU_METHODS_15M','DOKU_LONG_METHODS','DOKU_PRODUCTION_VERIFIED']:
+                    self.assertEqual(values[name], '')
                 self.assertNotIn('LEGACY_CHECKOUT', values)
                 for key in ('DOKU_FINISH_URL', 'POLAR_SUCCESS_URL', 'POLAR_RETURN_URL'):
                     if key in values:
@@ -41,6 +46,30 @@ class ReleaseConfig(unittest.TestCase):
                                         production['d1_databases'][0]['database_id'])
                     self.assertNotEqual(config['r2_buckets'][0]['bucket_name'],
                                         production['r2_buckets'][0]['bucket_name'])
+
+    def test_closed_staging(self):
+        import json
+        site = read('../wrangler.staging.toml')
+        api = read('wrangler.staging.toml')
+        prod = read('wrangler.toml')
+        self.assertEqual([x['pattern'] for x in site['routes']], ['staging.kembar.web.id'])
+        self.assertEqual([x['pattern'] for x in api['routes']], ['api-staging.kembar.web.id', 'download-staging.kembar.web.id'])
+        for cfg in (site, api):
+            self.assertFalse(cfg['workers_dev'])
+            self.assertFalse(cfg['preview_urls'])
+        self.assertNotEqual(api['d1_databases'][0]['database_id'], prod['d1_databases'][0]['database_id'])
+        self.assertEqual(api['d1_databases'][0]['database_name'], 'kembar-billing-staging')
+        self.assertEqual(api['r2_buckets'][0]['bucket_name'], 'kembar-staging-installers')
+        self.assertEqual(api['triggers']['crons'], ['* * * * *'])
+        v=api['vars']
+        self.assertEqual(v['STAGING_EMAILS'], '')
+        self.assertEqual(v['BILLING_ENV'], 'staging')
+        self.assertEqual(v['DOKU_IS_PRODUCTION'], 'false')
+        self.assertEqual(v['DOKU_METHODS_15M'], 'VIRTUAL_ACCOUNT_BNI')
+        self.assertEqual(v['DOKU_LONG_METHODS'], '')
+        self.assertEqual(list(json.loads(v['DOKU_CONTRACTS'])), ['VIRTUAL_ACCOUNT_BNI'])
+        self.assertEqual(v['SALES_PAUSED'], 'true')
+        self.assertEqual(v['CHECKOUT_DISABLED'], 'true')
 
     def test_legacy_catalog(self):
         values = read('wrangler.toml')['vars']

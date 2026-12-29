@@ -1,8 +1,13 @@
 name = "kembar-billing"
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2026-11-01"
 
 [vars]
+BILLING_ENV = "production"
+DOKU_CONTRACTS = "{}"
+DOKU_PRIVATE_WAVE = ""
+MAIL_DOMAIN = "mail.kembar.web.id"
+DOKU_NOTIFICATION_URL = "https://api.kembar.web.id/webhook/doku"
 # This file is the account billing production binding template. It is not a
 # staging or local config. Checkout remains closed while the verified 15-minute
 # DOKU method allowlist is empty. See README.md and RUNBOOK.md before use.
@@ -13,6 +18,8 @@ LICENSE_DAYS = "365"
 # Reconciliation runs while sales are paused. Never use Sandbox with production D1.
 DOKU_IS_PRODUCTION = "true"
 DOKU_METHODS_15M = ""
+DOKU_LONG_METHODS = ""
+DOKU_PRODUCTION_VERIFIED = ""
 SALES_PAUSED = "true"
 CHECKOUT_DISABLED = "true"
 ALLOWED_ORIGIN = "https://kembar.web.id"

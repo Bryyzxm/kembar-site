@@ -1,0 +1,44 @@
+name = "kembar-billing-staging"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "api-staging.kembar.web.id", custom_domain = true },
+  { pattern = "download-staging.kembar.web.id", custom_domain = true }
+]
+
+[vars]
+# An empty allowlist closes OTP and access for previously issued sessions.
+STAGING_EMAILS = ""
+BILLING_ENV = "staging"
+# Only the successful 15-minute BNI Sandbox amount is eligible for rehearsal.
+# No live merchant fee or production approval is implied.
+DOKU_CONTRACTS = '{"VIRTUAL_ACCOUNT_BNI":{"active":true,"kinds":["purchase","renewal"],"minutes":15,"min":149000,"max":149000,"fee":0,"channel":"VIRTUAL_ACCOUNT_BNI","sandbox":"INTEGRATION.md 2026-12-28 BNI Register"}}'
+DOKU_PRIVATE_WAVE = ""
+MAIL_DOMAIN = "mail-staging.kembar.web.id"
+DOKU_NOTIFICATION_URL = "https://api-staging.kembar.web.id/webhook/doku"
+SITE = "https://staging.kembar.web.id"
+ALLOWED_ORIGIN = "https://staging.kembar.web.id"
+DOKU_IS_PRODUCTION = "false"
+DOKU_FINISH_URL = "https://staging.kembar.web.id/payment/status/"
+DOKU_METHODS_15M = "VIRTUAL_ACCOUNT_BNI"
+DOKU_LONG_METHODS = ""
+DOKU_PRODUCTION_VERIFIED = ""
+SALES_PAUSED = "true"
+CHECKOUT_DISABLED = "true"
+POLAR_ENVIRONMENT = "sandbox"
+RATE_LIMIT_PER_MIN = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kembar-billing-staging"
+database_id = "522d277f-1f50-479b-ba0e-ae280471f018"
+
+[[r2_buckets]]
+binding = "INSTALLERS"
+bucket_name = "kembar-staging-installers"
+
+[triggers]
+crons = ["* * * * *"]

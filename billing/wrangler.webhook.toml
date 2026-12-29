@@ -1,0 +1,12 @@
+name = "kembar-doku-sandbox"
+main = "test/staging-webhook.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+DOKU_IS_PRODUCTION = "false"
+
+[[kv_namespaces]]
+binding = "NOTIFICATIONS"
+id = "d9ac5f1601724be8a1a8d068a1ac4542"

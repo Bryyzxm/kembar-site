@@ -30,6 +30,6 @@ export async function fixture({origin='http://127.0.0.1:8789',gateway}={}){
    throw Error('unexpected provider');
  };
  return {env,raw,inbox,publicKey:keys.publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('base64'),
-   async pay(){const o=raw.prepare('SELECT * FROM orders ORDER BY rowid DESC LIMIT 1').get();await postDoku(worker,env,dokuNotification(o.order_id,{amount:o.amount_idr}));return o.order_id},
+   async pay(){const o=raw.prepare('SELECT * FROM orders ORDER BY rowid DESC LIMIT 1').get();await postDoku(worker,env,dokuNotification(o.order_id,{amount:o.amount_idr,channelId:o.method}));return o.order_id},
    close(){globalThis.fetch=original;server.close();server.closeAllConnections();raw.close()}};
 }

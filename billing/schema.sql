@@ -129,3 +129,113 @@ ALTER TABLE orders ADD COLUMN checked_at TEXT;
 ALTER TABLE orders ADD COLUMN review_reason TEXT;
 ALTER TABLE orders ADD COLUMN payment_reference TEXT;
 CREATE INDEX pending_checks ON orders(status,checked_at,deadline);
+-- Existing hosted sessions can have multiple channels. Leave those unbound.
+ALTER TABLE orders ADD COLUMN method TEXT;
+ALTER TABLE orders ADD COLUMN payment_minutes INTEGER;
+-- Additive. Never replay on a fresh schema. Existing orders remain public.
+CREATE TABLE test_waves(
+ id TEXT PRIMARY KEY, approved_until TEXT NOT NULL, max_orders INTEGER NOT NULL CHECK(max_orders>0),
+ budget_idr INTEGER NOT NULL CHECK(budget_idr>0), approval TEXT NOT NULL CHECK(length(trim(approval))>0)
+);
+CREATE TABLE test_grants(
+ wave TEXT REFERENCES test_waves NOT NULL, account_id TEXT REFERENCES accounts NOT NULL,
+ method TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('purchase','renewal')),
+ amount INTEGER NOT NULL CHECK(amount>0), gateway_fee INTEGER NOT NULL CHECK(gateway_fee>=0),
+ refund_fee INTEGER NOT NULL CHECK(refund_fee>=0), PRIMARY KEY(wave,account_id,method,kind)
+);
+ALTER TABLE orders ADD COLUMN test_wave TEXT REFERENCES test_waves;
+ALTER TABLE orders ADD COLUMN test_cost INTEGER;
+ALTER TABLE orders ADD COLUMN check_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN next_check INTEGER;
+ALTER TABLE orders ADD COLUMN last_check TEXT;
+ALTER TABLE orders ADD COLUMN confirmed_at TEXT;
+ALTER TABLE orders ADD COLUMN notification_channel TEXT;
+CREATE INDEX scheduled_orders ON orders(next_check,deadline);
+CREATE INDEX test_spend ON orders(test_wave);
+CREATE TABLE payment_checks(
+ id INTEGER PRIMARY KEY,order_id TEXT REFERENCES orders NOT NULL,source TEXT NOT NULL,
+ result TEXT NOT NULL,channel TEXT,amount INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX order_checks ON payment_checks(order_id,id);
+CREATE TABLE refund_history(
+ order_id TEXT REFERENCES orders NOT NULL, event TEXT NOT NULL,amount INTEGER,reference TEXT NOT NULL,
+ created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(order_id,event,reference)
+);
+CREATE TABLE method_health(method TEXT PRIMARY KEY,failures INTEGER DEFAULT 0,paused INTEGER DEFAULT 0,
+ updated TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE billing_alerts(order_id TEXT REFERENCES orders NOT NULL,reason TEXT NOT NULL,
+ created TEXT DEFAULT CURRENT_TIMESTAMP,resolved TEXT,PRIMARY KEY(order_id,reason));
+-- Confirmation, grant, inventory and receipt remain in the same transaction.
+CREATE TRIGGER grant_private AFTER UPDATE OF status ON orders
+WHEN NEW.test_wave IS NOT NULL AND NEW.status='paid' AND OLD.status!='paid'
+BEGIN
+ INSERT INTO entitlements(account_id,order_id,batch,amount,currency,status,remaining)
+ SELECT NEW.account_id,NEW.order_id,11,NEW.amount_idr,NEW.currency,'unactivated',0 WHERE NEW.kind='purchase';
+ INSERT INTO email_outbox(id,email,template,due) VALUES('paid-'||NEW.order_id,NEW.email,CASE NEW.kind WHEN 'renewal' THEN 'renew' ELSE 'paid' END,0);
+END;
+DROP TRIGGER account_payment;
+CREATE TRIGGER account_payment AFTER UPDATE OF status ON orders
+WHEN NEW.test_wave IS NULL AND NEW.kind!='legacy' AND NEW.status='paid' AND OLD.status!='paid'
+BEGIN
+ INSERT INTO entitlements(account_id,order_id,batch,amount,currency,status,remaining)
+ SELECT NEW.account_id,NEW.order_id,NEW.batch,NEW.amount_idr,NEW.currency,'unactivated',NEW.special WHERE NEW.kind='purchase';
+ UPDATE reservations SET state='sold' WHERE order_id=NEW.order_id AND state='held';
+ UPDATE pricing_batches SET opened=0 WHERE id=NEW.batch AND id IN (SELECT id FROM inventory WHERE sold>=capacity);
+ INSERT INTO email_outbox(id,email,template,due) VALUES('paid-'||NEW.order_id,NEW.email,CASE NEW.kind WHEN 'renewal' THEN 'renew' ELSE 'paid' END,0);
+END;
+CREATE TABLE billing_environment(singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+ name TEXT NOT NULL CHECK(name IN ('production','staging','local')));
+-- Set the singleton separately after verifying the target database and backup.
+-- Replay still-paid extensions from the original term, including gaps after expiry.
+-- Subtracting 365 days twice is incorrect when refunds arrive out of order.
+DROP TRIGGER reverse_renewal;
+CREATE TRIGGER reverse_renewal AFTER UPDATE OF status ON orders
+WHEN NEW.kind='renewal' AND NEW.status='refunded' AND OLD.status='paid'
+BEGIN
+ UPDATE entitlements SET expires_at=(
+   WITH RECURSIVE terms(idx,expiry) AS (
+     SELECT 0,(SELECT previous FROM renewals WHERE account_id=NEW.account_id ORDER BY rowid LIMIT 1)
+     UNION ALL
+     SELECT r.rowid,CASE WHEN o.status='paid' THEN strftime('%Y-%m-%dT%H:%M:%fZ',max(t.expiry,o.paid_at),'+365 days') ELSE t.expiry END
+     FROM terms t JOIN renewals r ON r.rowid=(SELECT min(x.rowid) FROM renewals x WHERE x.account_id=NEW.account_id AND x.rowid>t.idx)
+     JOIN orders o ON o.order_id=r.order_id
+   ) SELECT expiry FROM terms ORDER BY idx DESC LIMIT 1
+ ),remaining=CASE WHEN NEW.special=1 THEN 1 ELSE remaining END
+ WHERE account_id=NEW.account_id AND EXISTS(SELECT 1 FROM renewals WHERE order_id=NEW.order_id);
+END;
+ALTER TABLE orders ADD COLUMN settlement TEXT CHECK(settlement IN ('matched','mismatch'));
+ALTER TABLE orders ADD COLUMN settled_at TEXT;
+
+-- Grants are independent of order settlement, inventory and trial consumption.
+CREATE TABLE early_access(
+ account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+ expires_at TEXT NOT NULL,
+ revoked_at TEXT,
+ changed_at TEXT NOT NULL,
+ actor TEXT NOT NULL REFERENCES accounts(id),
+ action TEXT NOT NULL CHECK(action IN ('grant','extend','revoke')),
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 300)
+);
+CREATE TABLE early_access_history(
+ id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id),
+ actor TEXT NOT NULL REFERENCES accounts(id), action TEXT NOT NULL,
+ previous_expiry TEXT, expires_at TEXT NOT NULL, changed_at TEXT NOT NULL, reason TEXT NOT NULL
+);
+CREATE INDEX grant_events ON early_access_history(account_id,id);
+CREATE TRIGGER grant_created AFTER INSERT ON early_access BEGIN
+ INSERT INTO early_access_history(account_id,actor,action,expires_at,changed_at,reason)
+ VALUES(NEW.account_id,NEW.actor,NEW.action,NEW.expires_at,NEW.changed_at,NEW.reason);
+END;
+CREATE TRIGGER grant_changed AFTER UPDATE ON early_access BEGIN
+ INSERT INTO early_access_history(account_id,actor,action,previous_expiry,expires_at,changed_at,reason)
+ VALUES(NEW.account_id,NEW.actor,NEW.action,OLD.expires_at,NEW.expires_at,NEW.changed_at,NEW.reason);
+END;
+CREATE TRIGGER grant_audit AFTER INSERT ON early_access_history BEGIN
+ INSERT INTO audit_logs(actor,action,target,reason,created)
+ VALUES(NEW.actor,'accounts/'||NEW.action,NEW.account_id,NEW.reason,NEW.changed_at);
+END;
+
+CREATE TABLE dashboard_links(
+ digest TEXT PRIMARY KEY, session_digest TEXT NOT NULL REFERENCES sessions(digest) ON DELETE CASCADE,
+ expires INTEGER NOT NULL
+);

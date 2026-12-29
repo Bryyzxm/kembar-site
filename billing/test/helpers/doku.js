@@ -9,7 +9,7 @@ export function dokuEnv(db = makeD1(), overrides = {}) {
     LEGACY_CHECKOUT: 'test', DB: db,
     DOKU_CLIENT_ID,
     DOKU_SECRET_KEY: DOKU_SECRET,
-    DOKU_METHODS_15M: "VIRTUAL_ACCOUNT_BNI",
+    DOKU_METHODS_15M: "VIRTUAL_ACCOUNT_BCA",
     DOKU_IS_PRODUCTION: "false",
     DOKU_FINISH_URL: "https://kembar.web.id/buy/",
     PRICE_IDR: "99000",
@@ -149,7 +149,7 @@ export async function createDokuOrder(worker, env, payload = {}) {
 
 export function hostedResponse(request, overrides={}) {
   // DOKU returns the hosted checkout expiry as a Jakarta wall-clock timestamp.
-  const expiry = new Date(Date.now() + (7 * 60 + 15) * 60000);
+  const expiry = new Date(Date.now() + (7 * 60 + request.payment.payment_due_date) * 60000);
   const expired_date = expiry.toISOString().replace(/\D/g,'').slice(0,14);
   return Response.json({response:{payment:{...request.payment, expired_date,
     url:'https://sandbox.doku.com/checkout-link-v2/test', ...overrides}}});

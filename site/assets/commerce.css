@@ -42,3 +42,123 @@
  .shop-actions {margin-top:12px}
 }
 @media(min-width:681px) and (max-width:940px){.hero header p{max-width:52ch}.hero {--mid:63%;--print-h:min(38svh,40vw)}}
+.hero .account-link {display:inline-flex;min-height:44px;align-items:center;white-space:nowrap;text-shadow:0 1px 6px #002447}
+@media(max-width:900px){
+ .hero nav .wa-compact span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .hero nav .wa-compact {padding:0;width:44px;flex:none}
+}
+@media(max-width:400px){.hero nav .lang svg{display:none}.hero nav .brand img{width:74px}}
+.shop main.account,.shop main.owner {width:min(1000px,calc(100% - 28px));margin:2vh auto}
+.account {display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.account header,.account .license,.account .orders {grid-column:1/-1}
+.account header {position:relative;padding-right:90px}
+.account header p {margin:0}
+.account header button {position:absolute;right:0;top:0;margin:0}
+.account section {min-width:0}
+.account .license {padding:clamp(18px,3vw,30px);border-radius:16px;background:#e7f6ff}
+.account h2,.owner h2 {margin-top:0;line-height:1.18}
+.account .license h2 {font-size:clamp(28px,4vw,38px);margin:4px 0}
+.account article {margin-top:12px}
+.account article p {font-size:14px;margin:4px 0}
+.account article button,.account header button,.owner .minor {color:#074765;background:#eef7fb}
+.account .help-link {display:block;margin-top:24px}
+.owner section {margin-top:32px;scroll-margin-top:18px}
+.owner .menu {display:flex;flex-wrap:wrap;gap:8px 20px;margin:24px 0;color:#075477}
+.owner .metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.owner .metrics div {padding:14px;background:#eff8fc;border-radius:12px}
+.owner .metrics strong {display:block;font-size:24px}
+.owner details {margin:12px 0}
+.owner summary {cursor:pointer;color:#075477;font-weight:600;padding:10px 0}
+.owner input {max-width:420px;min-width:0}
+.owner button {white-space:normal;max-width:100%}
+@media(max-width:680px){
+ .shop main.account,.shop main.owner {padding:20px}
+ .account {grid-template-columns:minmax(0,1fr);gap:22px}
+ .account header {padding:0}
+ .account header button {padding:10px 14px;top:-8px}
+ .account header h1 {margin-top:24px}
+ .shop nav img {width:72px}
+ .shop nav {padding:18px 14px}
+ .shop nav a {min-height:42px;display:flex;align-items:center}
+}
+/* Keep lazy thumbnails within their columns while the image is loading. */
+.stills {grid-template-columns:repeat(3,minmax(0,1fr))}
+.stills button {min-width:0}
+.stills img {width:100%;height:auto}
+
+/* Login and owner controls only. */
+@media screen {
+ .auth-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+ .shop .k-action {
+   --edge:#b9d5e2;--depth:#cfe2eb;--face:#edf6fa;--top:#fff;
+   display:inline-flex;align-items:center;justify-content:center;gap:8px;
+   min-height:44px;max-width:100%;padding:10px 15px;vertical-align:middle;
+   color:#0b5171;background:linear-gradient(var(--top),var(--face));
+   border:1px solid var(--edge);border-radius:14px;
+   box-shadow:0 2px 0 var(--depth),0 4px 9px #0636530b,inset 0 1px 0 #ffffff45;
+   line-height:1.3;touch-action:manipulation;
+ }
+ .shop .k-action.primary {
+   --edge:#004d70;--depth:#043953;--top:#087da9;--face:#00587f;
+   color:white;padding-inline:21px;
+ }
+ .shop .k-action.danger {--edge:#edb5c0;--depth:#efc4ce;--face:#fff0f3;color:#9e193a}
+ .shop .k-action svg {
+   width:18px;height:18px;flex:none;fill:none;stroke:currentColor;
+   stroke-width:2;stroke-linecap:round;stroke-linejoin:round
+ }
+ .shop .auth-actions .k-action {margin:0;flex:1 1 auto;padding-inline:10px;font-size:14px;gap:6px}
+ .shop .auth-actions .primary,.shop .owner>label+button.primary {
+   min-height:52px;width:100%;max-width:420px;font-size:16px;gap:10px;margin:0
+ }
+ .shop .owner .k-action {margin-right:0}
+ .shop .owner .k-action+.k-action {margin-left:8px;max-width:calc(100% - 8px)}
+ .shop .auth-actions .primary {max-width:none;flex-basis:100%}
+ .shop .auth-actions .primary svg,.shop .owner>label+button.primary svg {width:21px;height:21px}
+ .shop .k-action:focus-visible,.owner .menu a:focus-visible,.owner summary:focus-visible {
+   outline:3px solid #0076ad;outline-offset:4px
+ }
+ .shop .k-action:disabled {opacity:1;cursor:not-allowed}
+ .shop .k-action:disabled:not([aria-busy]) {
+   color:#486675;background:#f0f5f8;border-color:#dbe7ed;box-shadow:none
+ }
+ .resend-time {font-variant-numeric:tabular-nums;font-size:13px}
+ .shop .k-action[aria-busy] {cursor:progress;box-shadow:inset 0 2px 5px #03253824}
+ .k-action[aria-busy] svg {display:none}
+ .k-action[aria-busy]::before {
+   content:"";box-sizing:border-box;width:18px;height:18px;flex:none;
+   border:2px solid currentColor;border-right-color:transparent;border-radius:50%
+ }
+ .owner .menu {gap:6px}
+ .owner .menu a {
+   display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;
+   border-radius:12px;background:#eff7fb;text-decoration:none;font-weight:600;font-size:14px
+ }
+ .owner .menu a:is(:hover,:focus-visible,:active) {background:#d9effa;color:#023f5f}
+ .owner summary:hover {text-decoration:underline;text-underline-offset:4px}
+}
+@media screen and (max-width:600px) {
+ .shop .owner article .k-action,.shop .owner article .k-action+.k-action {
+   display:flex;width:100%;max-width:none;margin:12px 0 0;
+ }
+}
+@media screen and (hover:hover) {
+ .shop .k-action:enabled:hover {
+   background:linear-gradient(var(--top),var(--face));
+   box-shadow:0 3px 0 var(--depth),0 6px 14px #06365320,inset 0 0 0 1px var(--edge)
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ .shop .k-action,.shop .k-action svg,.owner .menu a {transition:transform .17s ease-out,box-shadow .17s,background-color .17s}
+ .k-action[aria-busy]::before {animation:action-spin .75s linear infinite}
+ @keyframes action-spin {to{transform:rotate(1turn)}}
+ @media (hover:hover) {
+   .shop .k-action:enabled:hover {transform:translateY(-2px)}
+   .k-action[data-icon=send]:enabled:hover svg {transform:translate(2px,-2px)}
+   .k-action[data-icon=resend]:enabled:hover svg {transform:rotate(-40deg)}
+ }
+ .shop .k-action:enabled:active,.owner .menu a:active {transform:translateY(1px) scale(.985);transition-duration:60ms}
+}
+@media screen {
+ .shop .k-action:enabled:active {box-shadow:inset 0 2px 5px #02273940}
+}

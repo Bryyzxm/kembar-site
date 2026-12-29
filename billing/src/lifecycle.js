@@ -9,7 +9,7 @@ export async function reminders(env,now=Date.now()){
      SELECT e.order_id||'-'||e.expires_at||'-'||?,a.email,?,? FROM entitlements e
      JOIN accounts a ON a.id=e.account_id WHERE e.status='active' AND e.expires_at>? AND e.expires_at<=?
      AND (?!='grace' OR e.remaining=1)`,name,name,now,iso(offset-1),iso(offset),name));
- await env.DB.batch([...jobs,sql(env,'DELETE FROM sessions WHERE expires<=?',now),sql(env,'DELETE FROM initiatives WHERE expires<=?',now),sql(env,'DELETE FROM otp_challenges WHERE sent<=?',now-600000)]);
+ await env.DB.batch([...jobs,sql(env,'DELETE FROM dashboard_links WHERE expires<=?',now),sql(env,'DELETE FROM sessions WHERE expires<=?',now),sql(env,'DELETE FROM initiatives WHERE expires<=?',now),sql(env,'DELETE FROM otp_challenges WHERE sent<=?',now-600000)]);
 }
 export async function scheduled(event,env){
  await Promise.all([sweep(env),reminders(env).then(()=>deliver(env))]);

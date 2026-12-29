@@ -418,7 +418,8 @@ async function handleDokuWebhook(request, env) {
         result = { ignored: true, reason: "not_final" };
       }
     }
-  } catch {
+  } catch (error) {
+    if (error?.status === 409) return json({ error: error.message }, 409);
     // Leave processed = 0 so a DOKU retry can resume; do not leak internals.
     return json({ error: "processing_failed" }, 500);
   }
@@ -730,7 +731,7 @@ export default {
           ...(origin ? { "access-control-allow-origin": origin } : {}),
           "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
           "access-control-allow-credentials": "true",
-          "access-control-allow-headers": "content-type,x-kembar-admin,x-kembar-checkout",
+          "access-control-allow-headers": "content-type,x-kembar-admin,x-kembar-checkout,x-kembar-dashboard",
           "vary": "Origin",
         },
       });
